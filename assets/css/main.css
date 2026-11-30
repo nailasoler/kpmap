@@ -170,11 +170,7 @@ a.sidebar-link:focus-visible {
 }
 
 .viewer {
-  flex: 1;
-  min-height: 320px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  padding: 10px 12px 8px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -195,6 +191,199 @@ a.sidebar-link:focus-visible {
 
 .empty-text {
   margin: 0;
+}
+
+/* ---------- Toolbar controls ---------- */
+
+.replicon-label {
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.tool-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.tool-button {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.tool-button.is-text {
+  font-size: 13px;
+}
+
+.tool-button:hover:not(:disabled) {
+  background: var(--color-bg);
+}
+
+.tool-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.tool-button:disabled {
+  color: var(--color-disabled);
+  cursor: not-allowed;
+}
+
+.window-readout {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Legend ---------- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--color-text);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  width: 14px;
+  height: 10px;
+  background: var(--swatch);
+  border-radius: 2px;
+}
+
+.legend-swatch.is-faint {
+  height: 4px;
+  opacity: 0.45;
+}
+
+.legend-swatch.is-dashed {
+  outline: 1px dashed var(--color-text);
+  outline-offset: -1px;
+}
+
+/* ---------- Genome map ---------- */
+
+.map {
+  position: relative;
+  min-height: 120px;
+  border-radius: 4px;
+  outline: none;
+}
+
+.map:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.map-svg {
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.map-status {
+  margin: 0;
+  padding: 40px 0;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.map-status.is-error {
+  color: #b42318;
+}
+
+.map-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.plot {
+  cursor: grab;
+}
+
+.plot.is-dragging {
+  cursor: grabbing;
+}
+
+.hit-area {
+  fill: none;
+  pointer-events: all;
+}
+
+.strand-label {
+  font-size: 15px;
+  font-weight: 600;
+  fill: var(--color-text-muted);
+  text-anchor: middle;
+}
+
+.ruler-base,
+.ruler-tick line {
+  stroke: #8c959f;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.ruler-tick text {
+  font-size: 11px;
+  fill: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.axis {
+  stroke: #57606a;
+  stroke-width: 1.5;
+}
+
+.feature-block {
+  stroke: var(--color-surface);
+  stroke-width: 1;
+}
+
+.feature.is-pseudo .feature-block {
+  stroke: var(--color-text);
+}
+
+.feature:hover .feature-block {
+  stroke: var(--color-text);
+  stroke-width: 1.5;
+}
+
+.coarse-block {
+  shape-rendering: crispEdges;
+}
+
+.feature-label {
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.lane-feature {
+  opacity: 0.45;
+}
+
+.lane-feature:hover {
+  opacity: 0.9;
 }
 
 .details {

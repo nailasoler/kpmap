@@ -14,9 +14,13 @@
 
 ## Status
 
-🚧 Under development. Current version: **v0.2**: genome data for the reference strain *K. pneumoniae* subsp. *pneumoniae* HS11286 ([GCF_000240185.1](https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/)) and a genome info box; the genome map arrives in v0.3.
+🚧 Under development. Current version: **v0.3**: linear genome map of the reference strain *K. pneumoniae* subsp. *pneumoniae* HS11286 ([GCF_000240185.1](https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/)) with a coordinate ruler, gene blocks by strand, feature-type colours and legend, drag-to-pan and wheel/button zoom.
 
 Live site: https://nailasoler.github.io/kpmap/
+
+## Credits
+
+D3 v7 (ISC licence) is included in `assets/js/vendor/`.
 
 ## Run locally
 
