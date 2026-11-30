@@ -14,4 +14,14 @@
 
 ## Status
 
-🚧 Under development.
+🚧 Under development. Current version: **v0.1** (layout only: sidebar and an empty Genome view).
+
+Live site: https://nailasoler.github.io/kpmap/
+
+## Run locally
+
+ES modules do not load from `file://`, so serve the folder:
+
+```bash
+python -m http.server 8000   # then open http://localhost:8000
+```

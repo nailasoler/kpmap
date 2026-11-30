@@ -260,3 +260,4 @@ Conventions:
 | 2026-11-30 | Custom viewer (HTML + JS + D3, no build) instead of igv.js/JBrowse. |
 | 2026-11-30 | Data prepared in Python (Biopython), converted from GBFF to JSON + plain-text sequence. |
 | 2026-11-30 | English is the project language for code, docs, UI and commits. |
+| 2026-11-30 | v0.1: sidebar features are declared in one list in `assets/js/main.js` (`enabled` + `render`) with hash routing (`#genome`); each feature lives in its own module (`genome-view.js`). Unknown or disabled hashes fall back to Genome view. `.nojekyll` added at the root. D3 is vendored in v0.3, when it is first needed. |

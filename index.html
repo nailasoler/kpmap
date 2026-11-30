@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KpMap — Klebsiella pneumoniae genome browser</title>
+  <meta name="description" content="A simple, interactive genome browser for Klebsiella pneumoniae.">
+  <link rel="stylesheet" href="./assets/css/main.css">
+  <script type="module" src="./assets/js/main.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-name">KpMap</span>
+        <span class="brand-sub"><em>K. pneumoniae</em> genome browser</span>
+      </div>
+      <nav class="sidebar-nav" aria-label="Features">
+        <ul id="sidebar-menu"></ul>
+      </nav>
+      <div class="sidebar-footer">v0.1</div>
+    </aside>
+
+    <main class="main" id="main" tabindex="-1">
+      <!-- Content is rendered by the active feature (see assets/js/main.js). -->
+    </main>
+  </div>
+
+  <noscript>
+    <p class="noscript">KpMap needs JavaScript to run.</p>
+  </noscript>
+</body>
+</html>
