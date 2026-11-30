@@ -33,7 +33,7 @@ Users should be able to:
 
 **In scope:**
 
-- A single genome, provided by Naila (GBFF file).
+- A single genome: the RefSeq reference genome of *K. pneumoniae* subsp. *pneumoniae* HS11286, assembly **GCF_000240185.1** (ASM24018v2), downloaded from NCBI Datasets.
 - Layout with a fixed left sidebar and a main area.
 - **Genome view** as the home page and the only active feature.
 - Genes drawn as blocks over genomic coordinates, split by strand.
@@ -54,7 +54,10 @@ Users should be able to:
 
 ```
 ┌──────────────┬────────────────────────────────────────────────────────┐
-│  KpMap       │  [Genome ▾]  [Replicon ▾]  [search gene/locus] [go to pos]│
+│  KpMap       │  Genome info box: organism, strain, accession, size, GC, │
+│              │  genes, annotation, replicons (from metadata.json)       │
+│              ├────────────────────────────────────────────────────────┤
+│              │  [Genome ▾]  [Replicon ▾]  [search gene/locus] [go to pos]│
 │              ├────────────────────────────────────────────────────────┤
 │ ▸ Genome view│  Minimap of the whole replicon (current window marked)  │
 │   Feature 2  │  ──────────────────────────────────────────────────────  │
@@ -76,7 +79,16 @@ Users should be able to:
   - **Feature 2**, **Feature 3**: light grey and not clickable (`aria-disabled="true"`, `cursor: not-allowed`, no link). Placeholders for upcoming features.
 - New features are added as new items; when one is ready, its item stops being grey.
 
-### 3.3 Genome view
+### 3.3 Genome info box
+
+- Fixed box at the top of the Genome view, above the toolbar and the map. Always shown (not collapsible) and independent of the selected gene.
+- Content comes from `data/<accession>/metadata.json` (section 6); fields missing there are not shown, never guessed.
+- Header: organism name (taxon in italics, rank words such as `subsp.` upright, strain in bold), badges for RefSeq category and assembly level, and an **NCBI ↗** link to the assembly page (a plain link: the site makes no external requests).
+- Grid of key/value pairs: assembly accession and name, paired GenBank accession, total size, GC%, gene counts (total, protein-coding, non-coding), annotation provider and date, assembly release date, BioProject, BioSample, CheckM completeness/contamination, submitter.
+- Replicon row: one chip per replicon (name, length, GC%), chromosome highlighted. Later these chips can double as the replicon selector.
+- If `metadata.json` cannot be loaded, the box shows a short error message and the rest of the view still works.
+
+### 3.4 Genome view
 
 - **Gene blocks:** rectangles with an arrowhead showing the strand; the + strand sits above the axis and the − strand below. Overlapping genes are stacked into rows.
 - **Colors by feature type:** CDS, tRNA, rRNA, ncRNA/misc_RNA, pseudogene, repeat_region, mobile_element. A legend is always visible.
@@ -90,7 +102,7 @@ Users should be able to:
   - "go to" box for a coordinate (`1200000` or `1.2Mb`).
 - **Replicon selector:** chromosome and plasmids, when the GBFF has more than one record.
 
-### 3.4 Tooltip (hover)
+### 3.5 Tooltip (hover)
 
 Shows everything available in the GBFF for the feature:
 
@@ -98,7 +110,7 @@ Shows everything available in the GBFF for the feature:
 - replicon, **start**, **end**, **strand** (+/−), length in bp (and in aa for CDS);
 - all other qualifiers present (`old_locus_tag`, `protein_id`, `EC_number`, `db_xref`, `note`, `inference`, `GO_*`, etc.), except `translation` (too long for a tooltip).
 
-### 3.5 Details panel (click)
+### 3.6 Details panel (click)
 
 - Full table with every qualifier.
 - **Nucleotide sequence**:
@@ -139,9 +151,17 @@ kpmap/
 │   └── js/
 │       ├── vendor/       # d3.min.js
 │       └── ...           # viewer modules
-├── data/                 # processed data loaded by the site (JSON + sequence)
-├── raw/                  # original files (GBFF, GFF)
-├── scripts/              # Python data-preparation scripts
+├── data/
+│   └── <accession>/      # processed data loaded by the site (section 6)
+├── raw/
+│   └── <accession>/      # one folder per genome, named by NCBI assembly accession
+│       ├── genomic.gbff                # annotation + sequence (NCBI Datasets)
+│       ├── assembly_data_report.jsonl  # assembly metadata (NCBI Datasets)
+│       └── sequence_report.jsonl       # one line per replicon (NCBI Datasets)
+├── scripts/
+│   ├── gbff_to_json.py   # GBFF -> data/<accession>/genome.json + .seq
+│   ├── ncbi_metadata.py  # jsonl reports -> data/<accession>/metadata.json
+│   └── validate_data.py  # checks a data build against the GBFF
 ├── notes/
 │   └── PROJECT.md        # this file
 ├── environment.yml
@@ -153,37 +173,50 @@ kpmap/
 
 ## 6. Data model
 
-`scripts/gbff_to_json.py` reads `raw/<genome>.gbff` and writes:
+**Raw input convention:** each genome lives in `raw/<accession>/`, where `<accession>` is the NCBI assembly accession (e.g. `GCF_000240185.1`), with the files exactly as downloaded from NCBI Datasets: `genomic.gbff`, `assembly_data_report.jsonl` and `sequence_report.jsonl`. Files in `raw/` are never modified. The accession is also the **genome id**, so `raw/<accession>/` maps to `data/<accession>/`.
+
+Build and check one genome (from the repository root, in the `kpmap` conda environment):
+
+```bash
+python scripts/gbff_to_json.py raw/GCF_000240185.1/genomic.gbff --id GCF_000240185.1
+python scripts/ncbi_metadata.py raw/GCF_000240185.1
+python scripts/validate_data.py raw/GCF_000240185.1/genomic.gbff data/GCF_000240185.1
+```
+
+Output:
 
 ```
-data/<genome_id>/
-├── genome.json           # metadata + replicons + features
-└── <replicon_id>.seq     # each replicon's sequence, plain text, no line breaks
+data/<accession>/
+├── genome.json           # replicons + features
+├── metadata.json         # assembly summary for the info box (from the jsonl reports)
+└── <replicon_id>.seq     # each replicon's sequence, plain uppercase text, no line breaks
 ```
 
-`genome.json`:
+`genome.json` (real excerpt, compact in the actual file):
 
 ```json
 {
-  "id": "kpn_XXXX",
-  "organism": "Klebsiella pneumoniae",
-  "strain": "XXXX",
-  "source_file": "raw/XXXX.gbff",
+  "id": "GCF_000240185.1",
+  "organism": "Klebsiella pneumoniae subsp. pneumoniae HS11286",
+  "strain": "HS11286",
+  "source_file": "raw/GCF_000240185.1/genomic.gbff",
   "replicons": [
-    { "id": "NZ_CP000000.1", "name": "chromosome", "type": "chromosome",
-      "length": 5333942, "topology": "circular", "seq_file": "NZ_CP000000.1.seq" }
+    { "id": "NC_016845.1", "name": "chromosome", "type": "chromosome",
+      "length": 5333942, "topology": "circular", "seq_file": "NC_016845.1.seq",
+      "description": "Klebsiella pneumoniae subsp. pneumoniae HS11286 chromosome, complete genome" }
   ],
   "features": [
     {
-      "id": "KP_00001",
-      "replicon": "NZ_CP000000.1",
+      "id": "KPHS_00010",
+      "replicon": "NC_016845.1",
       "type": "CDS",
-      "start": 190, "end": 255, "strand": 1,
-      "parts": [[190, 255]],
-      "locus_tag": "KP_00001", "gene": "thrL", "product": "thr operon leader peptide",
+      "start": 382, "end": 822, "strand": -1,
+      "parts": [[382, 822]],
+      "locus_tag": "KPHS_00010", "gene": null, "product": "flavodoxin",
       "pseudo": false,
-      "qualifiers": { "protein_id": ["WP_..."], "inference": ["..."] },
-      "translation": "MNRISTTTITTITITTGNGAG"
+      "qualifiers": { "locus_tag": ["KPHS_00010"], "codon_start": ["1"], "transl_table": ["11"],
+                      "product": ["flavodoxin"], "protein_id": ["YP_005224301.1"], "db_xref": ["GeneID:11849782"] },
+      "translation": "MADITLISGSTLGSAEYVAE..."
     }
   ]
 }
@@ -193,9 +226,15 @@ Conventions:
 
 - **1-based, inclusive coordinates**, as in GenBank. `start` < `end` always; strand goes in `strand` (1 or −1).
 - **Compound locations** (`join`, features spanning the origin of circular replicons) are stored in `parts`, a list of intervals in biological order.
-- **Qualifiers** are stored as lists, exactly as in the GBFF; `locus_tag`, `gene`, `product` and `translation` are also copied to the top level for quick access.
-- `gene` features that only duplicate a CDS/RNA are merged into it; `source` is not drawn.
+- **Qualifiers** are stored as lists, exactly as in the GBFF; `locus_tag`, `gene` and `product` are also copied to the top level (first value, `null` when absent). `translation` is stored **only** at the top level (not repeated inside `qualifiers`) to keep the file small; it exists on CDS features only (`null` for pseudogenes). A translation computed because `/translation` was missing is marked `"translation_note": "computed"`.
+- `gene` features are merged into the CDS/RNA (CDS, tRNA, rRNA, tmRNA, ncRNA, misc_RNA) with the same `locus_tag` (union of qualifiers, CDS/RNA wins on conflict); unpaired `gene` features are kept. `source` is not stored. Other types (e.g. `misc_feature`) are kept as annotated.
+- Feature `id` is the `locus_tag`, else `<replicon>_<type>_<start>` (e.g. `NC_016845.1_misc_feature_290585`); ids are unique.
+- `pseudo: true` when the feature has `/pseudo` or `/pseudogene`; `partial: true` when a location is fuzzy (`<`/`>`).
+- Origin-spanning features get `"wraps_origin": true`; their `start`/`end` are only the bounding span, and `parts` must be used for drawing and sequences.
+- Sequences may contain IUPAC ambiguity codes (HS11286 has one `N` in the chromosome), so the browser's reverse complement must handle them.
 - A gene's nucleotide sequence is extracted from the `.seq` file in the browser (using `parts` and reverse complement), so sequence data is not duplicated in the JSON.
+
+`metadata.json` (built by `scripts/ncbi_metadata.py`, indented, ~2 KB) holds only values present in the NCBI reports: `accession`, `paired_accession`, `organism`, `strain`, `tax_id`, `assembly` (name, level, status, RefSeq category, release date, submitter, BioProject, BioSample), `stats` (total length, GC%, replicon/contig counts, N50), `annotation` (provider, release date, gene counts), `checkm`, `ani_best_match`, `replicons` (RefSeq id matching `genome.json`, name, type, GenBank accession, length, GC%), `ncbi_url` and `source_files`.
 
 ---
 
@@ -210,10 +249,11 @@ Conventions:
   ```bash
   python -m http.server 8000   # open http://localhost:8000
   ```
-- **Data validation:** after generating the JSON, check that:
+- **Data validation:** after every data build run `scripts/validate_data.py` (exit code 0 = pass). It checks that:
   - feature counts per type match the GBFF;
   - a few + strand and − strand genes have coordinates and sequences matching NCBI;
-  - the translation (if generated) matches `/translation`.
+  - the translation (if generated) matches `/translation`;
+  - every feature is inside its replicon, ids are unique, and `metadata.json` agrees with `genome.json`.
 
 ---
 
@@ -244,10 +284,10 @@ Conventions:
 
 ## 10. Open questions
 
-- [ ] Which genome/strain goes into v1 (NCBI accession or own file)?
-- [ ] Is the annotation from NCBI (PGAP) or our own (Bakta/Prokka)?
+- [x] Which genome/strain goes into v1? → *K. pneumoniae* subsp. *pneumoniae* HS11286, RefSeq reference genome **GCF_000240185.1** (ASM24018v2): 1 chromosome (5,333,942 bp) + 6 plasmids (pKPHS1–6), 5,682,322 bp in total. Closed 2026-11-30.
+- [ ] Is the annotation from NCBI (PGAP) or our own (Bakta/Prokka)? Current data: the RefSeq annotation shipped with GCF_000240185.1 ("Annotation submitted by NCBI RefSeq", 2020-06-02; locus tags `KPHS_*`). It has no `/gene` names, so labels fall back to `locus_tag`.
 - [ ] License (suggestion: MIT).
-- [ ] Color palette for feature types.
+- [ ] Color palette for feature types. HS11286 also has `misc_feature` (92, mostly "potential frameshift" notes) and `tmRNA` (1), which are not yet in the color list of 3.4.
 - [ ] What will Feature 2 and Feature 3 be?
 
 ---
@@ -261,3 +301,6 @@ Conventions:
 | 2026-11-30 | Data prepared in Python (Biopython), converted from GBFF to JSON + plain-text sequence. |
 | 2026-11-30 | English is the project language for code, docs, UI and commits. |
 | 2026-11-30 | v0.1: sidebar features are declared in one list in `assets/js/main.js` (`enabled` + `render`) with hash routing (`#genome`); each feature lives in its own module (`genome-view.js`). Unknown or disabled hashes fall back to Genome view. `.nojekyll` added at the root. D3 is vendored in v0.3, when it is first needed. |
+| 2026-11-30 | v0.2: v1 genome is HS11286, GCF_000240185.1. Raw files go in `raw/<accession>/` as downloaded from NCBI Datasets; the assembly accession is the genome id and the `data/` folder name. |
+| 2026-11-30 | v0.2: `translation` is stored only at the top level of a feature, not duplicated in `qualifiers` (~2 MB saved). Top-level `locus_tag`/`gene`/`product` are `null` when absent. |
+| 2026-11-30 | v0.2: `data/<accession>/metadata.json` built from the NCBI jsonl reports feeds a fixed genome info box above the genome view. |

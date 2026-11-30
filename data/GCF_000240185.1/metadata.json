@@ -1,0 +1,108 @@
+{
+  "accession": "GCF_000240185.1",
+  "paired_accession": "GCA_000240185.2",
+  "source_database": "SOURCE_DATABASE_REFSEQ",
+  "organism": "Klebsiella pneumoniae subsp. pneumoniae HS11286",
+  "strain": "HS11286",
+  "tax_id": 1125630,
+  "assembly": {
+    "name": "ASM24018v2",
+    "level": "Complete Genome",
+    "status": "current",
+    "refseq_category": "reference genome",
+    "release_date": "2011-12-27",
+    "submitter": "Bioinformatics & Microbial Genomics, State Key Laboratory of Microbial Metabolism, Shanghai Jiaotong University",
+    "bioproject": "PRJNA78789",
+    "biosample": "SAMN02602959"
+  },
+  "stats": {
+    "total_length": 5682322,
+    "gc_percent": 57,
+    "number_of_replicons": 7,
+    "number_of_contigs": 7,
+    "contig_n50": 5333942
+  },
+  "annotation": {
+    "name": "Annotation submitted by NCBI RefSeq",
+    "provider": "NCBI RefSeq",
+    "release_date": "2020-06-02",
+    "genes_total": 5867,
+    "genes_protein_coding": 5779,
+    "genes_non_coding": 88
+  },
+  "checkm": {
+    "completeness": 97.27,
+    "contamination": 0.79,
+    "marker_set": "Klebsiella pneumoniae",
+    "version": "v1.2.4"
+  },
+  "ani_best_match": {
+    "assembly": "GCA_000788015.1",
+    "organism": "Klebsiella pneumoniae",
+    "category": "type",
+    "ani": 99.72
+  },
+  "replicons": [
+    {
+      "id": "NC_016845.1",
+      "name": "chromosome",
+      "type": "chromosome",
+      "genbank_accession": "CP003200.1",
+      "length": 5333942,
+      "gc_percent": 57.5
+    },
+    {
+      "id": "NC_016838.1",
+      "name": "pKPHS1",
+      "type": "plasmid",
+      "genbank_accession": "CP003223.1",
+      "length": 122799,
+      "gc_percent": 49.5
+    },
+    {
+      "id": "NC_016846.1",
+      "name": "pKPHS2",
+      "type": "plasmid",
+      "genbank_accession": "CP003224.1",
+      "length": 111195,
+      "gc_percent": 53.5
+    },
+    {
+      "id": "NC_016839.1",
+      "name": "pKPHS3",
+      "type": "plasmid",
+      "genbank_accession": "CP003225.1",
+      "length": 105974,
+      "gc_percent": 52.5
+    },
+    {
+      "id": "NC_016840.1",
+      "name": "pKPHS4",
+      "type": "plasmid",
+      "genbank_accession": "CP003226.1",
+      "length": 3751,
+      "gc_percent": 52.0
+    },
+    {
+      "id": "NC_016847.1",
+      "name": "pKPHS5",
+      "type": "plasmid",
+      "genbank_accession": "CP003227.1",
+      "length": 3353,
+      "gc_percent": 43.0
+    },
+    {
+      "id": "NC_016841.1",
+      "name": "pKPHS6",
+      "type": "plasmid",
+      "genbank_accession": "CP003228.1",
+      "length": 1308,
+      "gc_percent": 48.0
+    }
+  ],
+  "ncbi_url": "https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/",
+  "source_files": [
+    "raw/GCF_000240185.1/assembly_data_report.jsonl",
+    "raw/GCF_000240185.1/sequence_report.jsonl"
+  ]
+}

@@ -1,0 +1,7 @@
+name: kpmap
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - biopython>=1.84

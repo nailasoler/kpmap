@@ -14,7 +14,7 @@
 
 ## Status
 
-🚧 Under development. Current version: **v0.1** (layout only: sidebar and an empty Genome view).
+🚧 Under development. Current version: **v0.2**: genome data for the reference strain *K. pneumoniae* subsp. *pneumoniae* HS11286 ([GCF_000240185.1](https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/)) and a genome info box; the genome map arrives in v0.3.
 
 Live site: https://nailasoler.github.io/kpmap/
 
@@ -25,3 +25,17 @@ ES modules do not load from `file://`, so serve the folder:
 ```bash
 python -m http.server 8000   # then open http://localhost:8000
 ```
+
+## Build the genome data
+
+Raw files go in `raw/<accession>/` exactly as downloaded from NCBI Datasets (`genomic.gbff`, `assembly_data_report.jsonl`, `sequence_report.jsonl`). From the repository root:
+
+```bash
+mamba env create -f environment.yml   # once
+conda activate kpmap
+python scripts/gbff_to_json.py raw/GCF_000240185.1/genomic.gbff --id GCF_000240185.1
+python scripts/ncbi_metadata.py raw/GCF_000240185.1
+python scripts/validate_data.py raw/GCF_000240185.1/genomic.gbff data/GCF_000240185.1
+```
+
+Output goes to `data/<accession>/` (`genome.json`, `metadata.json` and one `.seq` file per replicon). See `notes/PROJECT.md` (section 6) for the data model.

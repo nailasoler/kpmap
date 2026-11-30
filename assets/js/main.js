@@ -3,6 +3,9 @@
 import { renderSidebar } from "./sidebar.js";
 import { renderGenomeView } from "./genome-view.js";
 
+// Genome shown by default: folder name under data/ (the NCBI assembly accession).
+const DEFAULT_GENOME_ID = "GCF_000240185.1"; // K. pneumoniae HS11286, RefSeq reference genome
+
 // Sidebar items, in display order. Set `enabled: true` and add a `render`
 // function when a feature is ready (PROJECT.md 3.2).
 const FEATURES = [
@@ -22,7 +25,7 @@ function currentFeature() {
 function route() {
   const feature = currentFeature();
   renderSidebar(document.getElementById("sidebar-menu"), FEATURES, feature.id);
-  feature.render(document.getElementById("main"));
+  feature.render(document.getElementById("main"), { genomeId: DEFAULT_GENOME_ID });
 }
 
 window.addEventListener("hashchange", route);
