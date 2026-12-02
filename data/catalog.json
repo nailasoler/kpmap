@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "default": "GCF_000240185.1/refseq",
+  "datasets": [
+    {
+      "id": "GCF_000240185.1/refseq",
+      "accession": "GCF_000240185.1",
+      "organism": "Klebsiella pneumoniae subsp. pneumoniae HS11286",
+      "strain": "HS11286",
+      "annotation": {
+        "id": "refseq",
+        "label": "NCBI RefSeq",
+        "short_label": "NCBI RefSeq (2020)",
+        "description": "RefSeq annotation distributed with the assembly (locus tags KPHS_*, no gene symbols).",
+        "tool": "NCBI RefSeq",
+        "date": "2020-06-02"
+      },
+      "assembly_default": true,
+      "paths": {
+        "genome": "GCF_000240185.1/refseq/genome.json",
+        "metadata": "GCF_000240185.1/metadata.json",
+        "sequences": "GCF_000240185.1/"
+      },
+      "counts": {
+        "genes_total": 5867,
+        "features_total": 5959
+      }
+    },
+    {
+      "id": "GCF_000240185.1/pgap-2025",
+      "accession": "GCF_000240185.1",
+      "organism": "Klebsiella pneumoniae subsp. pneumoniae HS11286",
+      "strain": "HS11286",
+      "annotation": {
+        "id": "pgap-2025",
+        "label": "PGAP reannotation",
+        "short_label": "PGAP reannotation (2025)",
+        "description": "Reannotation by Naila Soler with NCBI PGAP, with gene symbols and pseudogenes; temporary pgaptmp_* locus tags.",
+        "tool": "NCBI PGAP",
+        "version": "2025-05-06.build7983",
+        "date": "2026-12-01",
+        "based_on": "NCBI RefSeq 2020-06-02"
+      },
+      "assembly_default": false,
+      "paths": {
+        "genome": "GCF_000240185.1/pgap-2025/genome.json",
+        "metadata": "GCF_000240185.1/metadata.json",
+        "sequences": "GCF_000240185.1/"
+      },
+      "counts": {
+        "genes_total": 5694,
+        "features_total": 5710
+      }
+    }
+  ]
+}

@@ -2,7 +2,11 @@
 """Validate a KpMap data build against its source GBFF.
 
 Usage:
-    python scripts/validate_data.py raw/<accession>/genomic.gbff data/<accession> [--seed 1]
+    python scripts/validate_data.py raw/<accession>/<annotation>.gbff data/<accession>/<annotation_id> [--seed 1]
+
+The .seq files and metadata.json are read from data/<accession>/ (shared by
+all annotations of the assembly); a flat layout with them next to
+genome.json is still accepted.
 
 Checks:
   1. feature counts per type, GBFF vs JSON (after the documented gene merge);
@@ -98,6 +102,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     genome = json.loads((args.data_dir / "genome.json").read_text(encoding="utf-8"))
+
+    def shared(name):
+        """File of the assembly: next to genome.json (flat layout) or in data/<accession>/."""
+        local = args.data_dir / name
+        return local if local.exists() else args.data_dir.parent / name
+
     records = {r.id: r for r in SeqIO.parse(str(args.gbff), "genbank")}
     failures = []
 
@@ -132,7 +142,7 @@ def main(argv=None):
     seqs = {}
     check(len(genome["replicons"]) == len(records), f"{len(records)} records, {len(genome['replicons'])} replicons")
     for rep in genome["replicons"]:
-        seq = (args.data_dir / rep["seq_file"]).read_text(encoding="ascii")
+        seq = shared(rep["seq_file"]).read_text(encoding="ascii")
         seqs[rep["id"]] = seq
         gb_len = len(records[rep["id"]].seq) if rep["id"] in records else None
         same_seq = rep["id"] in records and seq == str(records[rep["id"]].seq).upper()
@@ -224,18 +234,22 @@ def main(argv=None):
     check(not dup, f"duplicate feature ids: {len(dup)}" + (f" {dup[:10]}" if dup else ""))
 
     # 6. metadata.json (optional) ----------------------------------------------
-    meta_path = args.data_dir / "metadata.json"
+    meta_path = shared("metadata.json")
     if meta_path.exists():
         print("6. metadata.json vs genome.json")
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        check(meta.get("accession") == genome["id"], f"accession {meta.get('accession')} == genome id {genome['id']}")
+        assembly = genome.get("assembly", genome["id"])
+        check(meta.get("accession") == assembly, f"accession {meta.get('accession')} == genome assembly {assembly}")
         meta_reps = {r.get("id"): r.get("length") for r in meta.get("replicons", [])}
         check(meta_reps == lengths, f"replicon ids and lengths match ({len(meta_reps)} in metadata)")
         total = meta.get("stats", {}).get("total_length")
         check(total == sum(lengths.values()), f"total length {total} == sum of replicons {sum(lengths.values())}")
-        if "build" in meta or "annotation" in genome:
-            same = meta.get("build", {}).get("counts") == genome.get("annotation", {}).get("counts")
-            check(same, "metadata build counts match genome.json annotation counts")
+        if genome.get("annotation_id"):
+            entry = next((a for a in meta.get("annotations", []) if a.get("id") == genome["annotation_id"]), None)
+            check(entry is not None, f"metadata lists annotation {genome['annotation_id']}")
+            if entry is not None:
+                same = entry.get("counts") == genome.get("annotation", {}).get("counts")
+                check(same, "metadata annotation counts match genome.json")
 
     print()
     if failures:

@@ -2,7 +2,8 @@
 """Build data/<accession>/metadata.json from the NCBI Datasets reports.
 
 Usage:
-    python scripts/ncbi_metadata.py raw/<accession> [--genome data/<accession>/genome.json] [--out data]
+    python scripts/ncbi_metadata.py raw/<accession> [--genome data/<accession>/<annotation>/genome.json ...]
+        [--default-annotation <id>] [--out data]
 
 Reads (as downloaded with NCBI Datasets):
     raw/<accession>/assembly_data_report.jsonl   one line: the assembly report
@@ -11,9 +12,10 @@ Reads (as downloaded with NCBI Datasets):
 Only values present in the reports are written; missing values are omitted
 (never guessed). The output is shown in the genome info box of the site.
 
---genome adds a "build" section copied from genome.json: the provenance of the
-annotation actually used (e.g. a reannotation) and counts computed from the
-build. The NCBI report's own annotation figures stay under "annotation".
+--genome (repeatable) adds one entry per annotation to "annotations", copied
+from each genome.json "annotation" block: provenance (label, tool, version,
+date, ...), counts computed from the build and the cross-reference summary.
+The NCBI report's own annotation figures stay under "annotation".
 """
 
 import argparse
@@ -52,17 +54,18 @@ def clean(obj):
     return obj
 
 
-def build_section(genome_path):
-    """Annotation provenance + counts of the build (genome.json "annotation")."""
-    if not genome_path:
-        return None
-    genome = json.loads(Path(genome_path).read_text(encoding="utf-8"))
-    annotation = dict(genome.get("annotation") or {})
-    annotation["genome_file"] = Path(genome_path).as_posix()
-    return annotation
+def annotation_entries(genome_paths):
+    """One entry per annotation build (genome.json "annotation" + its path)."""
+    entries = []
+    for path in genome_paths or []:
+        genome = json.loads(Path(path).read_text(encoding="utf-8"))
+        entry = dict(genome.get("annotation") or {})
+        entry["genome_file"] = Path(path).as_posix()
+        entries.append(entry)
+    return entries
 
 
-def build(raw_dir, genome_path=None):
+def build(raw_dir, genome_paths=None, default_annotation=None):
     assembly_rows = read_jsonl(raw_dir / "assembly_data_report.jsonl")
     if len(assembly_rows) != 1:
         raise SystemExit(f"expected 1 assembly in {raw_dir}/assembly_data_report.jsonl, found {len(assembly_rows)}")
@@ -133,7 +136,8 @@ def build(raw_dir, genome_path=None):
             "ani": get(best_ani, "ani"),
         },
         "replicons": replicons,
-        "build": build_section(genome_path),
+        "default_annotation": default_annotation,
+        "annotations": annotation_entries(genome_paths),
         "ncbi_url": f"https://www.ncbi.nlm.nih.gov/datasets/genome/{accession}/" if accession else None,
         "source_files": [
             (raw_dir / "assembly_data_report.jsonl").as_posix(),
@@ -147,10 +151,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("raw_dir", type=Path, help="raw/<accession> folder with the NCBI jsonl reports")
     parser.add_argument("--out", type=Path, default=Path("data"))
-    parser.add_argument("--genome", type=Path, help="genome.json of the build, for annotation provenance and counts")
+    parser.add_argument("--genome", type=Path, action="append", help="genome.json of one annotation build (repeatable)")
+    parser.add_argument("--default-annotation", help="annotation id shown first for this assembly")
     args = parser.parse_args(argv)
 
-    metadata = build(args.raw_dir, args.genome)
+    metadata = build(args.raw_dir, args.genome, args.default_annotation)
     out_dir = args.out / metadata["accession"]
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "metadata.json", "w", encoding="utf-8") as fh:

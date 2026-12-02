@@ -1,12 +1,29 @@
 {
-  "annotation_file": "genomic.reannotated.gbff",
+  "site_default": true,
   "reference_file": "genomic.gbff",
-  "annotation": {
-    "label": "Reannotated",
-    "tool": "NCBI PGAP",
-    "version": "2025-05-06.build7983",
-    "date": "2026-12-01",
-    "based_on": "NCBI RefSeq 2020-06-02",
-    "provenance": "raw/GCF_000240185.1/ANNOTATION.md"
-  }
+  "default_annotation": "refseq",
+  "annotations": [
+    {
+      "id": "refseq",
+      "label": "NCBI RefSeq",
+      "short_label": "NCBI RefSeq (2020)",
+      "file": "genomic.gbff",
+      "description": "RefSeq annotation distributed with the assembly (locus tags KPHS_*, no gene symbols).",
+      "tool": "NCBI RefSeq",
+      "date": "2020-06-02"
+    },
+    {
+      "id": "pgap-2025",
+      "label": "PGAP reannotation",
+      "short_label": "PGAP reannotation (2025)",
+      "file": "genomic.reannotated.gbff",
+      "description": "Reannotation by Naila Soler with NCBI PGAP, with gene symbols and pseudogenes; temporary pgaptmp_* locus tags.",
+      "tool": "NCBI PGAP",
+      "version": "2025-05-06.build7983",
+      "date": "2026-12-01",
+      "based_on": "NCBI RefSeq 2020-06-02",
+      "provenance": "raw/GCF_000240185.1/ANNOTATION.md",
+      "crossref": { "annotation": "refseq", "prefix": "refseq" }
+    }
+  ]
 }

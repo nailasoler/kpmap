@@ -2,14 +2,15 @@
 """Convert a GenBank flat file (GBFF) into KpMap data files.
 
 Usage:
-    python scripts/gbff_to_json.py raw/<accession>/<annotation>.gbff [--id <genome_id>]
+    python scripts/gbff_to_json.py raw/<accession>/<annotation>.gbff --annotation-id <id> [--id <accession>]
         [--reference raw/<accession>/genomic.gbff] [--annotation-info <json>] [--out data] [--pretty]
 
-Normally called through scripts/build_genome.py, which reads raw/<accession>/build.json.
+Normally called through scripts/build_genome.py, which reads raw/<accession>/build.json,
+checks that all annotations share identical sequences and adds cross-references.
 
 Writes:
-    data/<genome_id>/genome.json        metadata, replicons and features
-    data/<genome_id>/<replicon_id>.seq  plain uppercase sequence, no header, no line breaks
+    data/<accession>/<id>/genome.json   one annotation: replicons and features
+    data/<accession>/<replicon_id>.seq  plain uppercase sequence (shared by all annotations)
 
 If --id is omitted, the name of the GBFF's parent folder is used
 (raw/<accession>/genomic.gbff -> <accession>).
@@ -180,16 +181,24 @@ def relpath(path):
         return path.as_posix()
 
 
-def convert(gbff, genome_id, out_dir, pretty=False, reference_path=None, annotation_info=None):
-    reference = load_reference(reference_path) if reference_path else None
-    genome_dir = out_dir / genome_id
-    genome_dir.mkdir(parents=True, exist_ok=True)
+def convert(gbff, accession, annotation_id=None, reference_path=None, annotation_info=None, sequences=None):
+    """Parse a GBFF into a genome dict (nothing is written).
 
-    replicons, features = [], []
+    `sequences`, if given, maps record id -> uppercase sequence that every
+    record must equal (the shared sequences of the assembly).
+    Returns (genome, stats, record_sequences).
+    """
+    reference = load_reference(reference_path) if reference_path else None
+
+    replicons, features, record_sequences = [], [], {}
     organism = strain = None
     stats = {"merged_genes": 0, "unpaired_genes": 0}
 
     for record in SeqIO.parse(str(gbff), "genbank"):
+        seq = str(record.seq).upper()
+        record_sequences[record.id] = seq
+        if sequences is not None and sequences.get(record.id) != seq:
+            raise SystemExit(f"{gbff}: {record.id} differs from the assembly's shared sequence; refusing to mix them")
         name, rtype, src = replicon_info(record)
         topology = record.annotations.get("topology", "linear")
         description = record.description
@@ -197,7 +206,7 @@ def convert(gbff, genome_id, out_dir, pretty=False, reference_path=None, annotat
             ref = reference.get(record.id)
             if ref is None:
                 raise SystemExit(f"{record.id}: not found in reference {reference_path}")
-            if ref["seq"] != str(record.seq).upper():
+            if ref["seq"] != seq:
                 raise SystemExit(f"{record.id}: sequence differs from reference {reference_path}; refusing to mix them")
             name, rtype, topology, description = ref["name"], ref["type"], ref["topology"], ref["description"]
             organism = organism or ref["organism"]
@@ -206,8 +215,6 @@ def convert(gbff, genome_id, out_dir, pretty=False, reference_path=None, annotat
         strain = strain or first(src, "strain")
         circular = topology == "circular"
 
-        seq_file = f"{record.id}.seq"
-        (genome_dir / seq_file).write_text(str(record.seq).upper(), encoding="ascii")
         replicons.append(
             {
                 "id": record.id,
@@ -215,7 +222,7 @@ def convert(gbff, genome_id, out_dir, pretty=False, reference_path=None, annotat
                 "type": rtype,
                 "length": len(record.seq),
                 "topology": topology,
-                "seq_file": seq_file,
+                "seq_file": f"{record.id}.seq",  # relative to data/<accession>/ (shared by all annotations)
                 "description": description,
             }
         )
@@ -244,6 +251,9 @@ def convert(gbff, genome_id, out_dir, pretty=False, reference_path=None, annotat
         record_features.sort(key=lambda f: (f["start"], f["end"]))
         features.extend(record_features)
 
+    if sequences is not None and set(sequences) != set(record_sequences):
+        raise SystemExit(f"{gbff}: replicon ids {sorted(record_sequences)} differ from the assembly's {sorted(sequences)}")
+
     # Stable, unique ids: locus_tag, else <replicon>_<type>_<start>.
     seen = {}
     for entry in features:
@@ -253,13 +263,17 @@ def convert(gbff, genome_id, out_dir, pretty=False, reference_path=None, annotat
         entry["id"] = base if count == 0 else f"{base}_{count + 1}"
 
     annotation = dict(annotation_info or {})
+    if annotation_id:
+        annotation["id"] = annotation_id
     annotation["source_file"] = relpath(gbff)
     if reference_path:
         annotation["reference_file"] = relpath(reference_path)
     annotation["counts"] = summarize(features)
 
     genome = {
-        "id": genome_id,
+        "id": f"{accession}/{annotation_id}" if annotation_id else accession,
+        "assembly": accession,
+        "annotation_id": annotation_id,
         "organism": organism,
         "strain": strain,
         "source_file": relpath(gbff),
@@ -267,39 +281,50 @@ def convert(gbff, genome_id, out_dir, pretty=False, reference_path=None, annotat
         "replicons": replicons,
         "features": features,
     }
+    return genome, stats, record_sequences
+
+
+def write_sequences(sequences, assembly_dir):
+    """One plain uppercase .seq file per replicon in data/<accession>/."""
+    assembly_dir.mkdir(parents=True, exist_ok=True)
+    for rid, seq in sequences.items():
+        (assembly_dir / f"{rid}.seq").write_text(seq, encoding="ascii")
+
+
+def write_genome(genome, genome_dir, pretty=False):
+    genome_dir.mkdir(parents=True, exist_ok=True)
     dump_args = {"indent": 1} if pretty else {"separators": (",", ":")}
     with open(genome_dir / "genome.json", "w", encoding="utf-8") as fh:
         json.dump(genome, fh, ensure_ascii=False, **dump_args)
-
-    return genome, stats
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("gbff", type=Path, help="input GenBank file")
-    parser.add_argument("--id", dest="genome_id", help="genome id (default: parent folder name)")
+    parser.add_argument("--id", dest="accession", help="assembly accession (default: parent folder name)")
+    parser.add_argument("--annotation-id", required=True, help="annotation id, e.g. refseq (output: data/<accession>/<id>/)")
     parser.add_argument("--out", type=Path, default=Path("data"), help="output root (default: data)")
     parser.add_argument("--pretty", action="store_true", help="indent JSON for debugging")
     parser.add_argument("--reference", type=Path, help="original GBFF providing replicon details (sequences must match)")
     parser.add_argument("--annotation-info", type=json.loads, default=None, help="JSON object with annotation provenance")
     args = parser.parse_args(argv)
 
-    genome_id = args.genome_id or args.gbff.resolve().parent.name
-    genome, stats = convert(args.gbff, genome_id, args.out, args.pretty, args.reference, args.annotation_info)
-    report(genome, stats, args.out / genome_id)
+    accession = args.accession or args.gbff.resolve().parent.name
+    genome, stats, sequences = convert(args.gbff, accession, args.annotation_id, args.reference, args.annotation_info)
+    write_sequences(sequences, args.out / accession)
+    write_genome(genome, args.out / accession / args.annotation_id, args.pretty)
+    report(genome, stats, args.out / accession / args.annotation_id)
     return 0
 
 
 def report(genome, stats, out_dir):
-    genome_id = genome["id"]
-
     counts = {}
     for f in genome["features"]:
         counts[f["type"]] = counts.get(f["type"], 0) + 1
-    print(f"Genome {genome_id}: {genome['organism']} (strain {genome['strain']})")
+    print(f"Dataset {genome['id']}: {genome['organism']} (strain {genome['strain']})")
     for r in genome["replicons"]:
         print(f"  {r['id']:<14} {r['name']:<11} {r['type']:<10} {r['length']:>9,} bp  {r['topology']}")
-    print("Features written: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+    print("Features: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
     print(f"gene features merged into CDS/RNA: {stats['merged_genes']}; kept unpaired: {stats['unpaired_genes']}")
     c = genome["annotation"]["counts"]
     print(

@@ -100,35 +100,81 @@
       "gc_percent": 48.0
     }
   ],
-  "build": {
-    "label": "Reannotated",
-    "tool": "NCBI PGAP",
-    "version": "2025-05-06.build7983",
-    "date": "2026-12-01",
-    "based_on": "NCBI RefSeq 2020-06-02",
-    "provenance": "raw/GCF_000240185.1/ANNOTATION.md",
-    "source_file": "raw/GCF_000240185.1/genomic.reannotated.gbff",
-    "reference_file": "raw/GCF_000240185.1/genomic.gbff",
-    "counts": {
-      "features_total": 5710,
-      "features_by_type": {
-        "CDS": 5569,
-        "misc_feature": 7,
-        "ncRNA": 11,
-        "rRNA": 25,
-        "regulatory": 9,
-        "tRNA": 88,
-        "tmRNA": 1
+  "default_annotation": "refseq",
+  "annotations": [
+    {
+      "label": "NCBI RefSeq",
+      "short_label": "NCBI RefSeq (2020)",
+      "description": "RefSeq annotation distributed with the assembly (locus tags KPHS_*, no gene symbols).",
+      "tool": "NCBI RefSeq",
+      "date": "2020-06-02",
+      "id": "refseq",
+      "source_file": "raw/GCF_000240185.1/genomic.gbff",
+      "counts": {
+        "features_total": 5959,
+        "features_by_type": {
+          "CDS": 5779,
+          "misc_feature": 92,
+          "rRNA": 25,
+          "tRNA": 62,
+          "tmRNA": 1
+        },
+        "genes_total": 5867,
+        "genes_protein_coding": 5779,
+        "genes_rna": 88,
+        "pseudogenes": 0,
+        "features_with_gene_symbol": 0,
+        "genes_with_gene_symbol": 0
       },
-      "genes_total": 5694,
-      "genes_protein_coding": 5384,
-      "genes_rna": 125,
-      "pseudogenes": 185,
-      "features_with_gene_symbol": 2455,
-      "genes_with_gene_symbol": 2454
+      "genome_file": "data/GCF_000240185.1/refseq/genome.json"
     },
-    "genome_file": "data/GCF_000240185.1/genome.json"
-  },
+    {
+      "label": "PGAP reannotation",
+      "short_label": "PGAP reannotation (2025)",
+      "description": "Reannotation by Naila Soler with NCBI PGAP, with gene symbols and pseudogenes; temporary pgaptmp_* locus tags.",
+      "tool": "NCBI PGAP",
+      "version": "2025-05-06.build7983",
+      "date": "2026-12-01",
+      "based_on": "NCBI RefSeq 2020-06-02",
+      "provenance": "raw/GCF_000240185.1/ANNOTATION.md",
+      "id": "pgap-2025",
+      "source_file": "raw/GCF_000240185.1/genomic.reannotated.gbff",
+      "reference_file": "raw/GCF_000240185.1/genomic.gbff",
+      "counts": {
+        "features_total": 5710,
+        "features_by_type": {
+          "CDS": 5569,
+          "misc_feature": 7,
+          "ncRNA": 11,
+          "rRNA": 25,
+          "regulatory": 9,
+          "tRNA": 88,
+          "tmRNA": 1
+        },
+        "genes_total": 5694,
+        "genes_protein_coding": 5384,
+        "genes_rna": 125,
+        "pseudogenes": 185,
+        "features_with_gene_symbol": 2455,
+        "genes_with_gene_symbol": 2454
+      },
+      "crossref": {
+        "source_annotation": "refseq",
+        "qualifiers": [
+          "refseq_locus_tag",
+          "refseq_protein_id",
+          "refseq_match"
+        ],
+        "gene_like_features": 5694,
+        "identical coordinates": 4857,
+        "same strand and stop codon": 583,
+        "unmatched": 254,
+        "multiple_source_matches": 0,
+        "matched": 5440
+      },
+      "genome_file": "data/GCF_000240185.1/pgap-2025/genome.json"
+    }
+  ],
   "ncbi_url": "https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/",
   "source_files": [
     "raw/GCF_000240185.1/assembly_data_report.jsonl",
