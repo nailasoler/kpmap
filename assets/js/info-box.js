@@ -1,9 +1,10 @@
 // Genome info box: fixed summary of the loaded assembly, shown above the
-// genome view. Content comes from data/<genome_id>/metadata.json, built by
-// scripts/ncbi_metadata.py from the NCBI Datasets reports plus a "build"
-// section (annotation actually used + counts computed from genome.json).
-// Gene and feature counts come from the build; the NCBI report's own counts
-// are only a fallback for builds without that section.
+// genome view, for the selected dataset (assembly + annotation). Content comes
+// from data/<accession>/metadata.json, built by scripts/ncbi_metadata.py from
+// the NCBI Datasets reports plus one "annotations" entry per annotation
+// (provenance, counts computed from its genome.json, RefSeq cross-reference).
+// Gene and feature counts come from the selected annotation; the NCBI
+// report's own counts are only a fallback.
 // Fields missing from the metadata are simply not shown.
 
 import { loadMetadata } from "./data.js";
@@ -54,8 +55,9 @@ function join(parts, sep = " · ") {
   return parts.filter((p) => p != null && p !== "").join(sep) || null;
 }
 
-function render(box, meta) {
-  const { assembly = {}, stats = {}, annotation = {}, checkm = {}, build = null } = meta;
+function render(box, meta, annotationId) {
+  const { assembly = {}, stats = {}, annotation = {}, checkm = {} } = meta;
+  const build = (meta.annotations ?? []).find((a) => a.id === annotationId) ?? null;
 
   const badges = [assembly.refseq_category, assembly.level]
     .filter(Boolean)
@@ -98,10 +100,16 @@ function render(box, meta) {
     : null;
 
   // Annotation actually used by the build (e.g. a reannotation), else the NCBI one.
+  const tool = build?.tool && build.tool !== build.label ? join([build.tool, build.version], " ") : build?.version;
   const annotationText = build?.label
-    ? join([build.label, join([build.tool, build.version], " "), build.date], " · ") +
-      (build.based_on ? ` (based on ${build.based_on})` : "")
+    ? join([build.label, tool, build.date], " · ") + (build.based_on ? ` (based on ${build.based_on})` : "")
     : join([annotation.provider, annotation.release_date]);
+
+  const xref = build?.crossref;
+  const xrefText = xref
+    ? `${formatInt(xref.matched)} of ${formatInt(xref.gene_like_features)} genes linked to ${xref.source_annotation} ` +
+      `(${formatInt(xref["identical coordinates"])} identical coordinates, ${formatInt(xref["same strand and stop codon"])} same stop codon)`
+    : null;
   const annotationTitle = build?.provenance ? `Provenance: ${build.provenance}` : annotation.name ?? null;
 
   const checkmText =
@@ -119,6 +127,7 @@ function render(box, meta) {
     item("Genes", genes, counts ? "Counted from the KpMap build" : "From the NCBI assembly report", true),
     item("Features", features, featuresTitle, true),
     item("Annotation", annotationText, annotationTitle, true),
+    item("Cross-ref", xrefText, xref ? `Searchable qualifiers: ${xref.qualifiers.join(", ")}` : null, true),
     item("Released", assembly.release_date),
     item("BioProject", assembly.bioproject),
     item("BioSample", assembly.biosample),
@@ -146,18 +155,20 @@ function render(box, meta) {
 }
 
 /**
- * Render the info box for a genome into `box`.
+ * Render the info box for a catalog dataset into `box`.
  * @param {HTMLElement} box
- * @param {string} genomeId
+ * @param {object} dataset - catalog entry
  */
-export async function renderInfoBox(box, genomeId) {
+export async function renderInfoBox(box, dataset) {
   box.setAttribute("aria-busy", "true");
   box.replaceChildren(el("p", { class: "info-status", text: "Loading genome information…" }));
   try {
-    render(box, await loadMetadata(genomeId));
+    const meta = await loadMetadata(dataset);
+    if (box.dataset.dataset && box.dataset.dataset !== dataset.id) return; // a newer dataset was selected
+    render(box, meta, dataset.annotation.id);
   } catch (err) {
     console.error(err);
     box.setAttribute("aria-busy", "false");
-    box.replaceChildren(el("p", { class: "info-status is-error", text: `Genome information for ${genomeId} could not be loaded.` }));
+    box.replaceChildren(el("p", { class: "info-status is-error", text: `Genome information for ${dataset.accession} could not be loaded.` }));
   }
 }

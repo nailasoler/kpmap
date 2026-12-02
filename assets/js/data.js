@@ -1,5 +1,10 @@
-// Loads genome data from ./data/<genome_id>/ and caches it.
+// Loads the dataset catalog and dataset files from ./data/ and caches them.
 // Paths are relative so the site works under /kpmap/ on GitHub Pages.
+//
+// data/catalog.json                      every dataset (assembly + annotation)
+// data/<accession>/metadata.json         assembly facts + one entry per annotation
+// data/<accession>/<annotation>/genome.json
+// data/<accession>/<replicon>.seq        shared by all annotations of the assembly
 
 const cache = new Map();
 
@@ -20,21 +25,26 @@ async function fetchOk(url, as) {
   return as === "text" ? response.text() : response.json();
 }
 
-const base = (genomeId) => `./data/${encodeURIComponent(genomeId)}`;
+// Catalog paths are relative to data/; each segment is URL-encoded.
+const dataUrl = (path) => `./data/${path.split("/").map(encodeURIComponent).join("/")}`;
 
-/** Assembly metadata built from the NCBI reports (data/<id>/metadata.json). */
-export function loadMetadata(genomeId) {
-  return cached(`meta:${genomeId}`, () => fetchOk(`${base(genomeId)}/metadata.json`));
+/** data/catalog.json: { default, datasets: [...] }. */
+export function loadCatalog() {
+  return cached("catalog", () => fetchOk("./data/catalog.json"));
 }
 
-/** Replicons and features (data/<id>/genome.json). */
-export function loadGenome(genomeId) {
-  return cached(`genome:${genomeId}`, () => fetchOk(`${base(genomeId)}/genome.json`));
+/** Assembly metadata (NCBI reports + annotations) for a catalog dataset. */
+export function loadMetadata(dataset) {
+  return cached(`meta:${dataset.paths.metadata}`, () => fetchOk(dataUrl(dataset.paths.metadata)));
 }
 
-/** Plain uppercase sequence of one replicon (data/<id>/<seq_file>). */
-export function loadSequence(genomeId, seqFile) {
-  return cached(`seq:${genomeId}:${seqFile}`, () =>
-    fetchOk(`${base(genomeId)}/${encodeURIComponent(seqFile)}`, "text"),
-  );
+/** Replicons and features of one dataset. */
+export function loadGenome(dataset) {
+  return cached(`genome:${dataset.paths.genome}`, () => fetchOk(dataUrl(dataset.paths.genome)));
+}
+
+/** Plain uppercase sequence of one replicon (shared by the assembly's annotations). */
+export function loadSequence(dataset, seqFile) {
+  const path = `${dataset.paths.sequences.replace(/\/?$/, "/")}${seqFile}`;
+  return cached(`seq:${path}`, () => fetchOk(dataUrl(path), "text"));
 }

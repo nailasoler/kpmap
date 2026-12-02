@@ -27,6 +27,7 @@ export function createViewport(target, { length, initialWindow, onChange }) {
   const zoom = d3
     .zoom()
     .scaleExtent([1, Math.max(1, length / MIN_WINDOW_BP)])
+    .clickDistance(4) // a click that moves less than 4 px still selects a feature
     .on("start", () => selection.classed("is-dragging", true))
     .on("end", () => selection.classed("is-dragging", false))
     .on("zoom", (event) => {

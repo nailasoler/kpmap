@@ -46,6 +46,12 @@ export function geometry(rowCount) {
   };
 }
 
+/** Vertical box of a feature: its gene row, or the axis lane for lane features. */
+export function rowBox(feature, rows, geo) {
+  if (rows.has(feature.id)) return { y: geo.rowY(feature.strand, rows.get(feature.id)), height: ROW_HEIGHT };
+  return { y: geo.laneY(feature.strand), height: LANE_HEIGHT };
+}
+
 // ---- Label measuring (canvas, cached per string)
 
 const measureCtx = document.createElement("canvas").getContext("2d");

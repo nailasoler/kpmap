@@ -17,7 +17,7 @@ export function renderSidebar(container, items, activeId) {
 
     if (item.enabled) {
       const link = document.createElement("a");
-      link.href = `#${item.id}`;
+      link.href = `#view=${item.id}`;
       link.textContent = item.label;
       link.className = "sidebar-link";
       if (item.id === activeId) {

@@ -1,0 +1,152 @@
+// Linear map of one replicon of one dataset: ruler, gene blocks, misc lane,
+// selection outline and position marker. Rebuilt when the dataset or the
+// replicon changes; pan/zoom state lives in the viewport (scale.js).
+
+import d3 from "./d3.js";
+import { visibleFeatures } from "./layout.js";
+import { createViewport } from "./scale.js";
+import { drawRuler } from "./ruler.js";
+import { drawGenes, drawLane, geometry, rowBox } from "./features.js";
+
+const MARGIN_LEFT = 28; // room for the strand labels
+const MARGIN_RIGHT = 12;
+const RENDER_MARGIN = 0.25; // fraction of the window rendered beyond each edge
+let clipCounter = 0;
+
+/**
+ * @param {HTMLElement} mapEl
+ * @param {object} prepared - from prepareReplicon()
+ * @param {object} options
+ * @param {[number, number]} options.window - 1-based inclusive
+ * @param {string|null} [options.selectedId]
+ * @param {number|null} [options.marker] - 1-based position to mark
+ * @param {(win: {start, end, span}) => void} options.onViewChange
+ * @param {(feature: object) => void} options.onSelect
+ */
+export function createMap(mapEl, prepared, options) {
+  const { replicon } = prepared;
+  const geo = geometry(prepared.rowCount);
+  const byId = new Map(prepared.features.map((f) => [f.id, f]));
+  let selectedId = options.selectedId && byId.has(options.selectedId) ? options.selectedId : null;
+  let marker = options.marker ?? null;
+
+  mapEl.replaceChildren();
+  const svg = d3.select(mapEl).append("svg").attr("class", "map-svg").attr("height", geo.height);
+  const clipId = `kpmap-map-clip-${++clipCounter}`;
+  const clipRect = svg.append("defs").append("clipPath").attr("id", clipId).append("rect").attr("height", geo.height);
+
+  svg.append("text").attr("class", "strand-label").attr("x", MARGIN_LEFT / 2).attr("y", geo.plusCenter).attr("dy", "0.35em").text("+");
+  svg.append("text").attr("class", "strand-label").attr("x", MARGIN_LEFT / 2).attr("y", geo.minusCenter).attr("dy", "0.35em").text("−");
+
+  const plot = svg.append("g").attr("class", "plot").attr("transform", `translate(${MARGIN_LEFT},0)`);
+  const hitArea = plot.append("rect").attr("class", "hit-area").attr("height", geo.height);
+  const rulerLayer = plot.append("g").attr("class", "ruler");
+  const clipped = plot.append("g").attr("clip-path", `url(#${clipId})`);
+  const axis = clipped.append("line").attr("class", "axis").attr("y1", geo.axisY).attr("y2", geo.axisY);
+  const laneLayer = clipped.append("g").attr("class", "lane");
+  const geneLayer = clipped.append("g").attr("class", "genes");
+  const overlay = clipped.append("g").attr("class", "overlay");
+  const markerLine = overlay.append("line").attr("class", "position-marker").attr("y1", 0).attr("y2", geo.height);
+  const selectionBox = overlay.append("rect").attr("class", "selection-box").attr("rx", 3);
+
+  let frame = 0;
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(render);
+  };
+
+  const viewport = createViewport(plot.node(), {
+    length: replicon.length,
+    initialWindow: options.window,
+    onChange: schedule,
+  });
+
+  // Click on a gene (or lane feature) selects it; drags do not count as clicks.
+  plot.on("click", (event) => {
+    const el = event.target.closest("g.feature, rect.lane-feature");
+    if (!el) return;
+    const feature = d3.select(el).datum();
+    if (feature) options.onSelect(feature);
+  });
+
+  function render() {
+    frame = 0;
+    const width = viewport.width;
+    if (!width) return;
+    const x = viewport.xScale();
+    const [a, b] = x.domain();
+    const margin = (b - a) * RENDER_MARGIN;
+    const from = Math.floor(a - margin) + 1;
+    const to = Math.ceil(b + margin);
+
+    drawRuler(rulerLayer, x, width, replicon.length);
+    axis.attr("x1", Math.max(0, x(0))).attr("x2", Math.min(width, x(replicon.length)));
+    drawLane(laneLayer, visibleFeatures(prepared.lane, from, to, prepared.maxLaneLength), x, geo, width);
+    drawGenes(geneLayer, visibleFeatures(prepared.genes, from, to, prepared.maxGeneLength), x, geo, prepared.rows, width);
+
+    // Selection outline (works at every zoom level, including merged blocks).
+    const sel = selectedId ? byId.get(selectedId) : null;
+    if (sel) {
+      const box = rowBox(sel, prepared.rows, geo);
+      const x0 = Math.max(x(sel.start - 1), -10);
+      const x1 = Math.min(x(sel.end), width + 10);
+      selectionBox
+        .attr("display", x1 < 0 || x0 > width ? "none" : null)
+        .attr("x", x0 - 3)
+        .attr("width", Math.max(x1 - x0, 1) + 6)
+        .attr("y", box.y - 3)
+        .attr("height", box.height + 6);
+    } else {
+      selectionBox.attr("display", "none");
+    }
+    if (marker) {
+      const px = x(marker - 0.5);
+      markerLine.attr("display", px < 0 || px > width ? "none" : null).attr("x1", px).attr("x2", px);
+    } else {
+      markerLine.attr("display", "none");
+    }
+    options.onViewChange(viewport.window());
+  }
+
+  const resize = () => {
+    const width = Math.max(100, mapEl.clientWidth - MARGIN_LEFT - MARGIN_RIGHT);
+    svg.attr("width", mapEl.clientWidth);
+    clipRect.attr("width", width);
+    hitArea.attr("width", width);
+    viewport.setSize(width, geo.height);
+    schedule();
+  };
+  const observer = new ResizeObserver(() => {
+    if (!mapEl.isConnected) {
+      observer.disconnect();
+      return;
+    }
+    resize();
+  });
+  observer.observe(mapEl);
+  resize();
+
+  return {
+    replicon,
+    viewport,
+    window: () => viewport.window(),
+    goTo(start, end, duration = 300) {
+      viewport.goTo(start, end, duration);
+    },
+    select(id) {
+      selectedId = id && byId.has(id) ? id : null;
+      schedule();
+    },
+    setMarker(position) {
+      marker = position ?? null;
+      schedule();
+    },
+    get selectedId() {
+      return selectedId;
+    },
+    destroy() {
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      mapEl.replaceChildren();
+    },
+  };
+}

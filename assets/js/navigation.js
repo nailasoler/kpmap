@@ -1,6 +1,6 @@
-// Map controls: zoom buttons, whole-replicon button, visible-window readout
-// and keyboard shortcuts on the map. Search, go-to and the replicon selector
-// join here in v0.4.
+// Map controls: replicon selector, zoom buttons, whole-replicon button,
+// visible-window readout and keyboard shortcuts on the map. Rebuilt with the
+// map; the search box (search-box.js) sits next to these controls.
 
 import { formatInt } from "./format.js";
 import { formatSpan } from "./scale.js";
@@ -19,16 +19,29 @@ function button(label, title, onClick) {
 }
 
 /**
- * @param {HTMLElement} container - toolbar controls element
- * @param {HTMLElement} mapElement - focusable map element for keyboard shortcuts
- * @param {object} viewport - from createViewport()
- * @param {object} replicon - replicon entry from genome.json
- * @returns {{update: () => void}}
+ * @param {HTMLElement} navEl - container for the replicon selector and buttons
+ * @param {HTMLElement} readoutEl - persistent <output> for the visible window
+ * @param {HTMLElement} mapEl - focusable map element (keyboard shortcuts)
+ * @param {object} map - from createMap()
+ * @param {object[]} replicons - genome.json replicons
+ * @param {(repliconId: string) => void} onRepliconChange
+ * @returns {{update: (win) => void}}
  */
-export function createNavigation(container, mapElement, viewport, replicon) {
-  const repliconLabel = document.createElement("span");
-  repliconLabel.className = "replicon-label";
-  repliconLabel.textContent = `${replicon.name} · ${replicon.id}`;
+export function createNavigation(navEl, readoutEl, mapEl, map, replicons, onRepliconChange) {
+  const viewport = map.viewport;
+
+  const select = document.createElement("select");
+  select.className = "replicon-select";
+  select.setAttribute("aria-label", "Replicon");
+  for (const r of replicons) {
+    const option = document.createElement("option");
+    option.value = r.id;
+    option.textContent = r.name === r.id ? r.id : `${r.name} · ${r.id}`;
+    option.title = `${r.type}, ${formatSpan(r.length)}, ${r.topology}`;
+    select.append(option);
+  }
+  select.value = map.replicon.id;
+  select.addEventListener("change", () => onRepliconChange(select.value));
 
   const zoomOut = button("−", "Zoom out", () => viewport.zoomBy(1 / ZOOM_STEP));
   const zoomIn = button("+", "Zoom in", () => viewport.zoomBy(ZOOM_STEP));
@@ -38,14 +51,10 @@ export function createNavigation(container, mapElement, viewport, replicon) {
   const group = document.createElement("div");
   group.className = "tool-group";
   group.append(zoomOut, zoomIn, whole);
+  navEl.replaceChildren(select, group);
 
-  const readout = document.createElement("output");
-  readout.className = "window-readout";
-  readout.setAttribute("aria-live", "polite");
-
-  container.replaceChildren(repliconLabel, group, readout);
-
-  mapElement.addEventListener("keydown", (event) => {
+  // Property handler (not addEventListener) so a rebuilt map replaces it.
+  mapEl.onkeydown = (event) => {
     const actions = {
       ArrowLeft: () => viewport.panBy(-0.2),
       ArrowRight: () => viewport.panBy(0.2),
@@ -59,12 +68,11 @@ export function createNavigation(container, mapElement, viewport, replicon) {
       event.preventDefault();
       action();
     }
-  });
+  };
 
   return {
-    update() {
-      const { start, end, span } = viewport.window();
-      readout.textContent = `${formatInt(start)}–${formatInt(end)} (${formatSpan(span)})`;
+    update({ start, end, span }) {
+      readoutEl.textContent = `${formatInt(start)}–${formatInt(end)} (${formatSpan(span)})`;
       zoomIn.disabled = viewport.atMaxZoom;
       zoomOut.disabled = viewport.atMinZoom;
     },
