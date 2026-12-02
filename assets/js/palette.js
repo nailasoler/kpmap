@@ -6,7 +6,7 @@
 // inside the lightness band. The remaining types use further hues of the same
 // reference palette; they are not all-pairs safe with the first four, so they
 // rely on secondary cues (legend, labels, tooltip, dashed outline for
-// pseudogenes). misc_feature is drawn as a thin, faint mark in its own lane.
+// pseudogenes). misc_feature and assembly_gap are thin, faint marks in the axis lane.
 
 export const TYPE_STYLES = {
   CDS:            { label: "CDS",            color: "#257de0" },
@@ -18,6 +18,7 @@ export const TYPE_STYLES = {
   mobile_element: { label: "mobile_element", color: "#6a4ce2" },
   pseudogene:     { label: "pseudogene",     color: "#9a9a9a", dashed: true },
   misc_feature:   { label: "misc_feature",   color: "#7d7366", faint: true },
+  assembly_gap:   { label: "assembly gap (N)", color: "#cf222e", faint: true },
   other:          { label: "other",          color: "#b5b0aa" },
 };
 

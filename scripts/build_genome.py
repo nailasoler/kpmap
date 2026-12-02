@@ -101,6 +101,38 @@ def check_shared_sequences(files):
     return shared
 
 
+def read_sequence_report(raw_dir):
+    """NCBI sequence_report.jsonl rows keyed by RefSeq and GenBank accession (empty if absent)."""
+    path = raw_dir / "sequence_report.jsonl"
+    rows = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                for key in ("refseqAccession", "genbankAccession"):
+                    if row.get(key):
+                        rows[row[key]] = row
+    return rows
+
+
+def check_annotation_labels(raw_dir, annotations):
+    """Warn when build.json disagrees with the NCBI assembly report about the NCBI annotation."""
+    path = raw_dir / "assembly_data_report.jsonl"
+    if not path.exists():
+        return
+    info = json.loads(path.read_text(encoding="utf-8").splitlines()[0]).get("annotationInfo") or {}
+    for ann in annotations:
+        if ann["file"] != "genomic.gbff" or not info:
+            continue
+        problems = []
+        if info.get("releaseDate") and ann.get("date") != info["releaseDate"]:
+            problems.append(f"date {ann.get('date')!r} vs report {info['releaseDate']!r}")
+        if info.get("provider") and info["provider"] not in (ann.get("label") or ""):
+            problems.append(f"label {ann.get('label')!r} does not name provider {info['provider']!r}")
+        status = "WARNING: " + "; ".join(problems) if problems else "matches the NCBI report"
+        print(f"   annotation {ann['id']} ({info.get('provider')}, {info.get('releaseDate')}): {status}")
+
+
 def build_assembly(accession, raw_root, out_root):
     raw_dir = raw_root / accession
     config = load_config(raw_dir)
@@ -116,13 +148,17 @@ def build_assembly(accession, raw_root, out_root):
         if not path.exists():
             raise SystemExit(f"STOP: {path} not found")
     shared = check_shared_sequences(files)
+    check_annotation_labels(raw_dir, annotations)
+    seq_report = read_sequence_report(raw_dir)
 
     genomes = {}
     for ann in annotations:
         gbff = raw_dir / ann["file"]
         info = {k: v for k, v in ann.items() if k not in ("id", "file", "crossref")}
         ref = reference if reference and reference != gbff else None
-        genome, stats, _ = gbff_to_json.convert(gbff, accession, ann["id"], ref, info, sequences=shared)
+        genome, stats, _ = gbff_to_json.convert(
+            gbff, accession, ann["id"], ref, info, sequences=shared, replicon_report=seq_report
+        )
         genomes[ann["id"]] = genome
         print()
         gbff_to_json.report(genome, stats, assembly_dir / ann["id"])

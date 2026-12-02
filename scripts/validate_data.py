@@ -15,7 +15,7 @@ Checks:
      (reverse-complemented on the - strand) equals Biopython's feature.extract();
      3 random + strand and 3 random - strand CDS are printed as examples;
   4. every CDS translated from the .seq-derived sequence (table 11 / transl_table,
-     honouring /transl_except) equals the GBFF /translation;
+     honouring /transl_except and NCBI rules for partial CDS) equals the GBFF /translation;
   5. every feature lies inside its replicon; ids are unique;
   6. if metadata.json exists: accession, replicon ids/lengths and total length
      agree with genome.json.
@@ -32,7 +32,9 @@ from collections import Counter
 from pathlib import Path
 
 from Bio import SeqIO
+from Bio.Data import CodonTable
 from Bio.Seq import Seq
+from Bio.SeqFeature import AfterPosition, BeforePosition
 from Bio.SeqUtils import seq1
 
 COMPLEMENT = str.maketrans("ACGTRYKMBVDHNSWacgtrykmbvdhnsw", "TGCAYRMKVBHDNSWtgcayrmkvbhdnsw")
@@ -47,16 +49,32 @@ TRANSL_EXCEPT = re.compile(r"pos:(complement\()?(\d+)\.\.(\d+)\)?,aa:(\w+)")
 SPECIAL_AA = {"Sec": "U", "Pyl": "O", "TERM": "*", "OTHER": "X"}
 
 
-def translate_cds(nt, parts, strand, table, transl_except=(), partial=False, codon_start=1):
-    """Translate like Biopython cds=True, honouring /transl_except (e.g. selenocysteine).
+def partial_ends(location):
+    """(5' partial, 3' partial) of a Biopython location, in biological orientation."""
+    parts = location.parts
 
-    Partial CDS (fuzzy `<`/`>` ends) have no guaranteed start or stop codon:
-    they are translated from /codon_start without those checks, dropping a
-    trailing stop if present.
+    def fuzzy(pos):
+        return isinstance(pos, (BeforePosition, AfterPosition))
+
+    if location.strand == -1:
+        return fuzzy(parts[0].end), fuzzy(parts[-1].start)
+    return fuzzy(parts[0].start), fuzzy(parts[-1].end)
+
+
+def translate_cds(nt, parts, strand, table, transl_except=(), partial=False, codon_start=1, partial_5=True):
+    """Translate like Biopython cds=True, honouring /transl_except (e.g. selenocysteine).
 
     Each exception codon is swapped for a neutral sense codon before
     translating, then its residue is set to the annotated amino acid.
+
+    Partial CDS (fuzzy `<`/`>` ends) are translated from /codon_start without
+    the complete-gene checks, following NCBI conventions:
+    - if the 5' end is complete (partial_5=False), a valid start codon is read as M;
+    - an incomplete last codon is padded with N and kept when it still codes
+      a single amino acid (e.g. TC + N = Ser);
+    - a trailing stop is dropped.
     """
+    offset = codon_start - 1 if partial else 0
     positions = []  # genomic position of every base of nt, in biological order
     for start, end in parts:
         positions.extend(range(start, end + 1) if strand == 1 else range(end, start - 1, -1))
@@ -66,17 +84,24 @@ def translate_cds(nt, parts, strand, table, transl_except=(), partial=False, cod
         if not m:
             raise ValueError(f"unsupported transl_except {text!r}")
         first_base = int(m.group(3)) if strand == -1 else int(m.group(2))
-        index = positions.index(first_base)
-        fixes[index // 3] = SPECIAL_AA.get(m.group(4)) or seq1(m.group(4))
-    offset = codon_start - 1 if partial else 0
-    fixes = {i - offset // 3: aa for i, aa in fixes.items()} if offset else fixes
+        fixes[(positions.index(first_base) - offset) // 3] = SPECIAL_AA.get(m.group(4)) or seq1(m.group(4))
+
     body = nt[offset:]
-    body = body[: len(body) - len(body) % 3] if partial else body
     codons = [body[i : i + 3] for i in range(0, len(body), 3)]
     for i in fixes:
         codons[i] = "TGG"
     if partial:
-        protein = list(str(Seq("".join(codons)).translate(table=table)).rstrip("*"))
+        incomplete = bool(codons) and len(codons[-1]) < 3
+        if incomplete:
+            codons[-1] = codons[-1].ljust(3, "N")
+        protein = list(str(Seq("".join(codons)).translate(table=table)))
+        if incomplete and protein and protein[-1] == "X":
+            protein.pop()
+        if protein and protein[-1] == "*":
+            protein.pop()
+        start_codons = CodonTable.unambiguous_dna_by_id[table].start_codons
+        if not partial_5 and codons and codons[0] in start_codons and 0 not in fixes:
+            protein[0] = "M"
     else:
         protein = list(str(Seq("".join(codons)).translate(table=table, cds=True)))
     for i, aa in fixes.items():
@@ -203,10 +228,12 @@ def main(argv=None):
         exceptions = feat["qualifiers"].get("transl_except", [])
         with_except += bool(exceptions)
         try:
+            gb_feat = by_key.get((feat["replicon"], feat["type"], feat["start"], feat["end"], feat["strand"]))
             protein = translate_cds(
                 nt, feat["parts"], feat["strand"], table, exceptions,
                 partial=feat.get("partial", False),
                 codon_start=int(feat["qualifiers"].get("codon_start", ["1"])[0]),
+                partial_5=partial_ends(gb_feat.location)[0] if gb_feat is not None else True,
             )
         except Exception as exc:  # noqa: BLE001
             protein = f"<error: {exc}>"
@@ -217,7 +244,7 @@ def main(argv=None):
     print(f"         CDS with computed translation (no /translation in GBFF): {computed_notes}")
     print(
         f"         CDS with /transl_except applied: {with_except}; multi-part CDS: {sum(len(f['parts']) > 1 for f in cds)}; "
-        f"partial CDS (no start/stop check): {sum(bool(f.get('partial')) for f in cds)}"
+        f"partial CDS (NCBI partial rules): {sum(bool(f.get('partial')) for f in cds)}"
     )
 
     # 5. Bounds and ids ---------------------------------------------------------

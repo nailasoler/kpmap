@@ -2,7 +2,8 @@
 //
 // Order of interpretation for a query:
 //   1. coordinates: "1200000", "1.2Mb", "850kb", "100000-120000", "1.2Mb..1.3Mb",
-//      "NC_016845.1:100000-120000", "pKPHS1:5000" (replicon id, id without version, or name);
+//      "NC_016845.1:100000-120000", "pKPHS1:5000", "contig_7:1000" (replicon id, id without
+//      version, name, or short display label);
 //      unqualified positions refer to the current replicon, or to the chromosome when they
 //      do not fit there; numbers larger than any of these are searched as text;
 //   2. features of every replicon of the dataset, ranked by tier:
@@ -36,13 +37,14 @@ function toBp(number, unit) {
   return Math.round(bp);
 }
 
-/** Find a replicon by id, id without version, or name (case-insensitive). */
+/** Find a replicon by id, id without version, name or display label (case-insensitive). */
 export function findReplicon(replicons, text) {
   const t = text.trim().toLowerCase();
   return (
     replicons.find((r) => r.id.toLowerCase() === t) ||
     replicons.find((r) => r.id.toLowerCase().replace(/\.\d+$/, "") === t) ||
     replicons.find((r) => (r.name || "").toLowerCase() === t) ||
+    replicons.find((r) => (r.label || "").toLowerCase() === t) ||
     null
   );
 }
@@ -78,7 +80,7 @@ export function parseCoordinates(query, replicons, currentRepliconId) {
     const span = parseSpan(text.slice(colon + 1).trim());
     if (!replicon || !span) return null; // e.g. "GeneID:123" -> text search
     if (span.start < 1 || span.end > replicon.length) {
-      return { error: `${replicon.name} (${replicon.id}) is ${replicon.length.toLocaleString("en-US")} bp long` };
+      return { error: `${replicon.label || replicon.name} (${replicon.id}) is ${replicon.length.toLocaleString("en-US")} bp long` };
     }
     return { replicon, ...span };
   }

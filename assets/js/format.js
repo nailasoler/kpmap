@@ -31,3 +31,34 @@ export function capitalize(text) {
 export function featureName(feature) {
   return feature.gene || feature.locus_tag || feature.id;
 }
+
+const SEPARATOR = /[_\s|.\-]/;
+
+/**
+ * Short display names for replicons: strip the prefix all names share
+ * (draft assemblies: "DVT3089_S244_R1_001_(paired)_contig_1" -> "contig_1").
+ * The prefix is cut at a separator so no token is split; names are unchanged
+ * when there is no long common prefix (e.g. "chromosome", "pKPHS1").
+ * Sets `label` on each replicon object (in place) and returns the list.
+ */
+export function labelReplicons(replicons) {
+  const names = replicons.map((r) => r.name || r.id);
+  let prefix = names.length > 1 ? names[0] : "";
+  for (const n of names) {
+    while (prefix && !n.startsWith(prefix)) prefix = prefix.slice(0, -1);
+  }
+  // Drop a trailing partial token: back up to the last separator before the end.
+  let cut = prefix.replace(/[_\s|.\-]+$/, "");
+  const lastSep = Math.max(...[...cut].map((c, i) => (SEPARATOR.test(c) ? i : -1)));
+  cut = lastSep >= 0 ? prefix.slice(0, lastSep + 1) : "";
+  for (const r of replicons) {
+    const name = r.name || r.id;
+    r.label = cut.length >= 4 && name.length > cut.length ? name.slice(cut.length) : name;
+  }
+  return replicons;
+}
+
+/** Display name of a replicon (short label when available). */
+export function repliconLabel(replicon) {
+  return replicon?.label || replicon?.name || replicon?.id || "";
+}

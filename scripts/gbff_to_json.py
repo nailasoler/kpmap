@@ -181,11 +181,27 @@ def relpath(path):
         return path.as_posix()
 
 
-def convert(gbff, accession, annotation_id=None, reference_path=None, annotation_info=None, sequences=None):
+def report_replicon(row, record, src):
+    """Name and type for a record the NCBI sequence report does not place on a molecule.
+
+    Draft assemblies list every scaffold as role "unplaced-scaffold" (and
+    chrName "chromosome", which is only the assigned location). Such records
+    are named by the report's sequenceName (the submitter's name, also in the
+    GBFF as /submitter_seqid) and get type "scaffold".
+    """
+    name = row.get("sequenceName") or first(src, "submitter_seqid") or record.id
+    return name, "scaffold"
+
+
+def convert(gbff, accession, annotation_id=None, reference_path=None, annotation_info=None, sequences=None,
+            replicon_report=None):
     """Parse a GBFF into a genome dict (nothing is written).
 
     `sequences`, if given, maps record id -> uppercase sequence that every
     record must equal (the shared sequences of the assembly).
+    `replicon_report` maps record id -> NCBI sequence_report.jsonl row; it is
+    used only for records whose role is not "assembled-molecule" (see
+    report_replicon); assembled molecules keep the GBFF/reference names.
     Returns (genome, stats, record_sequences).
     """
     reference = load_reference(reference_path) if reference_path else None
@@ -213,6 +229,9 @@ def convert(gbff, accession, annotation_id=None, reference_path=None, annotation
             strain = strain or ref["strain"]
         organism = organism or first(src, "organism")
         strain = strain or first(src, "strain")
+        row = (replicon_report or {}).get(record.id)
+        if row and row.get("role") != "assembled-molecule":
+            name, rtype = report_replicon(row, record, src)
         circular = topology == "circular"
 
         replicons.append(

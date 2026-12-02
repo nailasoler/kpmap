@@ -2,7 +2,7 @@
 // visible-window readout and keyboard shortcuts on the map. Rebuilt with the
 // map; the search box (search-box.js) sits next to these controls.
 
-import { formatInt } from "./format.js";
+import { formatInt, repliconLabel } from "./format.js";
 import { formatSpan } from "./scale.js";
 
 const ZOOM_STEP = 2;
@@ -36,7 +36,7 @@ export function createNavigation(navEl, readoutEl, mapEl, map, replicons, onRepl
   for (const r of replicons) {
     const option = document.createElement("option");
     option.value = r.id;
-    option.textContent = r.name === r.id ? r.id : `${r.name} · ${r.id}`;
+    option.textContent = repliconLabel(r) === r.id ? r.id : `${repliconLabel(r)} · ${r.id}`;
     option.title = `${r.type}, ${formatSpan(r.length)}, ${r.topology}`;
     select.append(option);
   }

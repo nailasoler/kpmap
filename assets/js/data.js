@@ -6,6 +6,8 @@
 // data/<accession>/<annotation>/genome.json
 // data/<accession>/<replicon>.seq        shared by all annotations of the assembly
 
+import { labelReplicons } from "./format.js";
+
 const cache = new Map();
 
 function cached(key, loader) {
@@ -40,7 +42,11 @@ export function loadMetadata(dataset) {
 
 /** Replicons and features of one dataset. */
 export function loadGenome(dataset) {
-  return cached(`genome:${dataset.paths.genome}`, () => fetchOk(dataUrl(dataset.paths.genome)));
+  return cached(`genome:${dataset.paths.genome}`, async () => {
+    const genome = await fetchOk(dataUrl(dataset.paths.genome));
+    labelReplicons(genome.replicons); // short display names (display only)
+    return genome;
+  });
 }
 
 /** Plain uppercase sequence of one replicon (shared by the assembly's annotations). */

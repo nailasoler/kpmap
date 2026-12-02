@@ -1,0 +1,504 @@
+{
+  "accession": "GCF_051400875.1",
+  "paired_accession": "GCA_051400875.1",
+  "source_database": "SOURCE_DATABASE_REFSEQ",
+  "organism": "Klebsiella pneumoniae",
+  "strain": "ATCC 10031",
+  "tax_id": 573,
+  "assembly": {
+    "name": "ASM5140087v1",
+    "level": "Scaffold",
+    "status": "current",
+    "release_date": "2025-07-17",
+    "submitter": "University of California San Diego",
+    "bioproject": "PRJNA1273186",
+    "biosample": "SAMN48938454"
+  },
+  "stats": {
+    "total_length": 5194149,
+    "gc_percent": 57.5,
+    "number_of_contigs": 72,
+    "contig_n50": 132838
+  },
+  "annotation": {
+    "name": "GCF_051400875.1-RS_2025_07_19",
+    "provider": "NCBI RefSeq",
+    "release_date": "2025-07-19",
+    "genes_total": 5094,
+    "genes_protein_coding": 4918,
+    "genes_non_coding": 84,
+    "pseudogenes": 92
+  },
+  "checkm": {
+    "completeness": 99.01,
+    "contamination": 0.2,
+    "marker_set": "Klebsiella pneumoniae",
+    "version": "v1.2.4"
+  },
+  "ani_best_match": {
+    "assembly": "GCA_000788015.1",
+    "organism": "Klebsiella pneumoniae",
+    "category": "type",
+    "ani": 99.21
+  },
+  "replicons": [
+    {
+      "id": "NZ_JBPSDU010000001.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_1",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000001.1",
+      "length": 142984
+    },
+    {
+      "id": "NZ_JBPSDU010000002.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_2",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000002.1",
+      "length": 94056
+    },
+    {
+      "id": "NZ_JBPSDU010000003.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_3",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000003.1",
+      "length": 97676
+    },
+    {
+      "id": "NZ_JBPSDU010000004.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_4",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000004.1",
+      "length": 82023
+    },
+    {
+      "id": "NZ_JBPSDU010000005.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_5",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000005.1",
+      "length": 258585
+    },
+    {
+      "id": "NZ_JBPSDU010000006.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_6",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000006.1",
+      "length": 530894
+    },
+    {
+      "id": "NZ_JBPSDU010000007.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_7",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000007.1",
+      "length": 73679
+    },
+    {
+      "id": "NZ_JBPSDU010000008.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_8",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000008.1",
+      "length": 90412
+    },
+    {
+      "id": "NZ_JBPSDU010000009.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_9",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000009.1",
+      "length": 50698
+    },
+    {
+      "id": "NZ_JBPSDU010000010.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_10",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000010.1",
+      "length": 52528
+    },
+    {
+      "id": "NZ_JBPSDU010000011.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_11",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000011.1",
+      "length": 95958
+    },
+    {
+      "id": "NZ_JBPSDU010000012.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_12",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000012.1",
+      "length": 19416
+    },
+    {
+      "id": "NZ_JBPSDU010000013.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_13",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000013.1",
+      "length": 212331
+    },
+    {
+      "id": "NZ_JBPSDU010000014.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_14",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000014.1",
+      "length": 132838
+    },
+    {
+      "id": "NZ_JBPSDU010000015.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_15",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000015.1",
+      "length": 141804
+    },
+    {
+      "id": "NZ_JBPSDU010000016.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_16",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000016.1",
+      "length": 355833
+    },
+    {
+      "id": "NZ_JBPSDU010000017.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_17",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000017.1",
+      "length": 308731
+    },
+    {
+      "id": "NZ_JBPSDU010000018.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_18",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000018.1",
+      "length": 236077
+    },
+    {
+      "id": "NZ_JBPSDU010000019.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_19",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000019.1",
+      "length": 219945
+    },
+    {
+      "id": "NZ_JBPSDU010000020.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_20",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000020.1",
+      "length": 183537
+    },
+    {
+      "id": "NZ_JBPSDU010000021.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_21",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000021.1",
+      "length": 23953
+    },
+    {
+      "id": "NZ_JBPSDU010000022.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_22",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000022.1",
+      "length": 105900
+    },
+    {
+      "id": "NZ_JBPSDU010000023.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_23",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000023.1",
+      "length": 75573
+    },
+    {
+      "id": "NZ_JBPSDU010000024.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_24",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000024.1",
+      "length": 110932
+    },
+    {
+      "id": "NZ_JBPSDU010000025.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_25",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000025.1",
+      "length": 232540
+    },
+    {
+      "id": "NZ_JBPSDU010000026.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_26",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000026.1",
+      "length": 145108
+    },
+    {
+      "id": "NZ_JBPSDU010000027.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_27",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000027.1",
+      "length": 21563
+    },
+    {
+      "id": "NZ_JBPSDU010000028.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_28",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000028.1",
+      "length": 1705
+    },
+    {
+      "id": "NZ_JBPSDU010000029.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_29",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000029.1",
+      "length": 22505
+    },
+    {
+      "id": "NZ_JBPSDU010000030.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_30",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000030.1",
+      "length": 19974
+    },
+    {
+      "id": "NZ_JBPSDU010000031.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_31",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000031.1",
+      "length": 57051
+    },
+    {
+      "id": "NZ_JBPSDU010000032.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_32",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000032.1",
+      "length": 142473
+    },
+    {
+      "id": "NZ_JBPSDU010000033.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_33",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000033.1",
+      "length": 88362
+    },
+    {
+      "id": "NZ_JBPSDU010000034.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_34",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000034.1",
+      "length": 27947
+    },
+    {
+      "id": "NZ_JBPSDU010000035.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_35",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000035.1",
+      "length": 184525
+    },
+    {
+      "id": "NZ_JBPSDU010000036.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_36",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000036.1",
+      "length": 21183
+    },
+    {
+      "id": "NZ_JBPSDU010000037.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_37",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000037.1",
+      "length": 70109
+    },
+    {
+      "id": "NZ_JBPSDU010000038.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_38",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000038.1",
+      "length": 31529
+    },
+    {
+      "id": "NZ_JBPSDU010000039.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_39",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000039.1",
+      "length": 2836
+    },
+    {
+      "id": "NZ_JBPSDU010000040.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_40",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000040.1",
+      "length": 60109
+    },
+    {
+      "id": "NZ_JBPSDU010000041.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_41",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000041.1",
+      "length": 20676
+    },
+    {
+      "id": "NZ_JBPSDU010000042.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_42",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000042.1",
+      "length": 4819
+    },
+    {
+      "id": "NZ_JBPSDU010000043.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_43",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000043.1",
+      "length": 34348
+    },
+    {
+      "id": "NZ_JBPSDU010000044.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_44",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000044.1",
+      "length": 86472
+    },
+    {
+      "id": "NZ_JBPSDU010000045.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_45",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000045.1",
+      "length": 17466
+    },
+    {
+      "id": "NZ_JBPSDU010000046.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_46",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000046.1",
+      "length": 46155
+    },
+    {
+      "id": "NZ_JBPSDU010000047.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_47",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000047.1",
+      "length": 53592
+    },
+    {
+      "id": "NZ_JBPSDU010000048.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_48",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000048.1",
+      "length": 13715
+    },
+    {
+      "id": "NZ_JBPSDU010000049.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_49",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000049.1",
+      "length": 30400
+    },
+    {
+      "id": "NZ_JBPSDU010000050.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_50",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000050.1",
+      "length": 35596
+    },
+    {
+      "id": "NZ_JBPSDU010000051.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_51",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000051.1",
+      "length": 1541
+    },
+    {
+      "id": "NZ_JBPSDU010000052.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_52",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000052.1",
+      "length": 1050
+    },
+    {
+      "id": "NZ_JBPSDU010000053.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_53",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000053.1",
+      "length": 4262
+    },
+    {
+      "id": "NZ_JBPSDU010000054.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_54",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000054.1",
+      "length": 1183
+    },
+    {
+      "id": "NZ_JBPSDU010000055.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_55",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000055.1",
+      "length": 6847
+    },
+    {
+      "id": "NZ_JBPSDU010000056.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_56",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000056.1",
+      "length": 1913
+    },
+    {
+      "id": "NZ_JBPSDU010000057.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_57",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000057.1",
+      "length": 3635
+    },
+    {
+      "id": "NZ_JBPSDU010000058.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_58",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000058.1",
+      "length": 1694
+    },
+    {
+      "id": "NZ_JBPSDU010000059.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_59",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000059.1",
+      "length": 1056
+    },
+    {
+      "id": "NZ_JBPSDU010000060.1",
+      "name": "DVT3089_S244_R1_001_(paired)_contig_60",
+      "type": "scaffold",
+      "genbank_accession": "JBPSDU010000060.1",
+      "length": 1847
+    }
+  ],
+  "default_annotation": "refseq",
+  "annotations": [
+    {
+      "label": "NCBI RefSeq",
+      "short_label": "NCBI RefSeq (2025)",
+      "description": "RefSeq annotation distributed with the assembly (GCF_051400875.1-RS_2025_07_19, NCBI PGAP 6.10; locus tags ACRVLA_RS*). Draft assembly: 60 unplaced scaffolds.",
+      "tool": "NCBI PGAP",
+      "version": "6.10",
+      "date": "2025-07-19",
+      "id": "refseq",
+      "source_file": "raw/GCF_051400875.1/genomic.gbff",
+      "counts": {
+        "features_total": 5122,
+        "features_by_type": {
+          "CDS": 5010,
+          "assembly_gap": 12,
+          "misc_feature": 7,
+          "ncRNA": 7,
+          "rRNA": 4,
+          "regulatory": 9,
+          "tRNA": 72,
+          "tmRNA": 1
+        },
+        "genes_total": 5094,
+        "genes_protein_coding": 4918,
+        "genes_rna": 84,
+        "pseudogenes": 92,
+        "features_with_gene_symbol": 2376,
+        "genes_with_gene_symbol": 2375
+      },
+      "genome_file": "data/GCF_051400875.1/refseq/genome.json"
+    }
+  ],
+  "ncbi_url": "https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_051400875.1/",
+  "source_files": [
+    "raw/GCF_051400875.1/assembly_data_report.jsonl",
+    "raw/GCF_051400875.1/sequence_report.jsonl"
+  ]
+}

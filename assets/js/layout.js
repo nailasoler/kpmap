@@ -1,9 +1,9 @@
 // Row layout and visibility queries for one replicon.
 // Overlapping features on the same strand are stacked into rows (greedy
-// interval packing). misc_feature is not stacked: it goes in a thin lane
-// next to the axis so it never pushes or hides genes.
+// interval packing). misc_feature and assembly_gap are not stacked: they go
+// in a thin lane next to the axis so they never push or hide genes.
 
-const LANE_TYPES = new Set(["misc_feature"]);
+const LANE_TYPES = new Set(["misc_feature", "assembly_gap"]);
 
 function packRows(features) {
   const rowEnds = []; // last occupied base per row

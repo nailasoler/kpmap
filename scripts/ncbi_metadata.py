@@ -79,11 +79,14 @@ def build(raw_dir, genome_paths=None, default_annotation=None):
 
     replicons = []
     for s in sorted(sequences, key=lambda s: (s.get("sortOrder", 1), s.get("chrName", ""))):
+        placed = s.get("role", "assembled-molecule") == "assembled-molecule"
         replicons.append(
             {
                 "id": s.get("refseqAccession"),  # matches replicon ids in genome.json
-                "name": s.get("chrName"),
-                "type": (s.get("assignedMoleculeLocationType") or "").lower() or None,
+                # Unplaced scaffolds of draft assemblies all have chrName "chromosome"
+                # (their assigned location): name them by sequenceName instead.
+                "name": s.get("chrName") if placed else (s.get("sequenceName") or s.get("refseqAccession")),
+                "type": ((s.get("assignedMoleculeLocationType") or "").lower() or None) if placed else "scaffold",
                 "genbank_accession": s.get("genbankAccession"),
                 "length": s.get("length"),
                 "gc_percent": s.get("gcPercent"),

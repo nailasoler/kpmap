@@ -51,6 +51,31 @@
         "genes_total": 5694,
         "features_total": 5710
       }
+    },
+    {
+      "id": "GCF_051400875.1/refseq",
+      "accession": "GCF_051400875.1",
+      "organism": "Klebsiella pneumoniae",
+      "strain": "ATCC 10031",
+      "annotation": {
+        "id": "refseq",
+        "label": "NCBI RefSeq",
+        "short_label": "NCBI RefSeq (2025)",
+        "description": "RefSeq annotation distributed with the assembly (GCF_051400875.1-RS_2025_07_19, NCBI PGAP 6.10; locus tags ACRVLA_RS*). Draft assembly: 60 unplaced scaffolds.",
+        "tool": "NCBI PGAP",
+        "version": "6.10",
+        "date": "2025-07-19"
+      },
+      "assembly_default": true,
+      "paths": {
+        "genome": "GCF_051400875.1/refseq/genome.json",
+        "metadata": "GCF_051400875.1/metadata.json",
+        "sequences": "GCF_051400875.1/"
+      },
+      "counts": {
+        "genes_total": 5094,
+        "features_total": 5122
+      }
     }
   ]
 }

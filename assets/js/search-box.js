@@ -2,7 +2,7 @@
 // replicon of the selected dataset. Ranked dropdown with keyboard support.
 // Logic lives in search.js; this module is only the UI.
 
-import { featureName, formatInt } from "./format.js";
+import { featureName, formatInt, repliconLabel } from "./format.js";
 import { MIN_PARTIAL, parseCoordinates, searchIndex } from "./search.js";
 
 const DEBOUNCE_MS = 150;
@@ -38,7 +38,7 @@ function highlighted(value, index, length, className) {
 function location(feature, replicons) {
   const r = replicons.get(feature.replicon);
   const strand = feature.strand === 1 ? "+" : "−";
-  return `${r?.name ?? feature.replicon}:${formatInt(feature.start)}–${formatInt(feature.end)}(${strand})`;
+  return `${r ? repliconLabel(r) : feature.replicon}:${formatInt(feature.start)}–${formatInt(feature.end)}(${strand})`;
 }
 
 /**
@@ -147,7 +147,7 @@ export function createSearchBox(container, { getContext, onFeature, onCoordinate
       const head = el("div", "search-head");
       head.append(
         el("span", "search-name", "Go to"),
-        el("span", "search-coords", `${replicon.name} (${replicon.id}): ${formatInt(start)}${kind === "range" ? `–${formatInt(end)}` : ""}`),
+        el("span", "search-coords", `${repliconLabel(replicon)} (${replicon.id}): ${formatInt(start)}${kind === "range" ? `–${formatInt(end)}` : ""}`),
       );
       li.append(head);
       list.append(li);

@@ -8,7 +8,9 @@
 // Fields missing from the metadata are simply not shown.
 
 import { loadMetadata } from "./data.js";
-import { capitalize, formatInt, formatLength, formatPercent } from "./format.js";
+import { capitalize, formatInt, formatLength, formatPercent, labelReplicons, repliconLabel } from "./format.js";
+
+const REPLICON_CHIPS_SHOWN = 12; // longer lists (draft assemblies) are collapsed
 
 // Rank words that stay upright inside an italic organism name.
 const UPRIGHT_WORDS = new Set(["subsp.", "var.", "pv.", "bv.", "sv.", "serovar", "strain", "str."]);
@@ -34,6 +36,8 @@ function organismName(organism, strain) {
   if (strain && organism.endsWith(` ${strain}`)) {
     taxon = organism.slice(0, -strain.length - 1);
     suffix = strain;
+  } else if (strain && !organism.includes(strain)) {
+    suffix = strain; // e.g. NCBI organism "Klebsiella pneumoniae" + strain "ATCC 10031"
   }
   const nodes = [];
   taxon.split(" ").forEach((word, i) => {
@@ -124,6 +128,18 @@ function render(box, meta, annotationId) {
     item("Size", stats.total_length != null ? formatLength(stats.total_length) : null,
          stats.total_length != null ? `${formatInt(stats.total_length)} bp` : null),
     item("GC", stats.gc_percent != null ? formatPercent(stats.gc_percent) : null),
+    assembly.level && assembly.level !== "Complete Genome"
+      ? item(
+          "Pieces",
+          join([
+            meta.replicons?.length ? `${formatInt(meta.replicons.length)} scaffolds` : null,
+            stats.number_of_contigs != null ? `${formatInt(stats.number_of_contigs)} contigs` : null,
+            stats.contig_n50 != null ? `contig N50 ${formatLength(stats.contig_n50)}` : null,
+          ]),
+          "Draft assembly: replicons are unplaced scaffolds, not complete molecules",
+          true,
+        )
+      : null,
     item("Genes", genes, counts ? "Counted from the KpMap build" : "From the NCBI assembly report", true),
     item("Features", features, featuresTitle, true),
     item("Annotation", annotationText, annotationTitle, true),
@@ -135,20 +151,30 @@ function render(box, meta, annotationId) {
     item("Submitter", assembly.submitter, null, true),
   ]);
 
-  const replicons = (meta.replicons ?? []).map((r) =>
+  const replicons = labelReplicons((meta.replicons ?? []).map((r) => ({ ...r }))).map((r) =>
     el("li", { class: `replicon-chip is-${r.type ?? "other"}`, title: join([r.id, r.genbank_accession, r.length != null ? `${formatInt(r.length)} bp` : null]) }, [
-      el("span", { class: "replicon-name", text: r.name ?? r.id }),
+      el("span", { class: "replicon-name", text: repliconLabel(r) }),
       el("span", { class: "replicon-meta", text: join([r.length != null ? formatLength(r.length) : null,
                                                         r.gc_percent != null ? `${formatPercent(r.gc_percent)} GC` : null]) }),
     ]),
   );
 
-  const repliconRow = replicons.length
-    ? el("div", { class: "info-replicons" }, [
-        el("span", { class: "info-replicons-label", text: `Replicons (${replicons.length})` }),
-        el("ul", { class: "replicon-list" }, replicons),
-      ])
-    : null;
+  let repliconRow = null;
+  if (replicons.length && replicons.length <= REPLICON_CHIPS_SHOWN) {
+    repliconRow = el("div", { class: "info-replicons" }, [
+      el("span", { class: "info-replicons-label", text: `Replicons (${replicons.length})` }),
+      el("ul", { class: "replicon-list" }, replicons),
+    ]);
+  } else if (replicons.length) {
+    const lengths = (meta.replicons ?? []).map((r) => r.length ?? 0).sort((a, b) => b - a);
+    const details = el("details", { class: "info-replicons-more" }, [
+      el("summary", {
+        text: `Replicons (${replicons.length}) · largest ${formatLength(lengths[0])}, smallest ${formatLength(lengths[lengths.length - 1])} · show all`,
+      }),
+      el("ul", { class: "replicon-list" }, replicons),
+    ]);
+    repliconRow = el("div", { class: "info-replicons" }, [details]);
+  }
 
   box.replaceChildren(...[header, items, repliconRow].filter(Boolean));
   box.setAttribute("aria-busy", "false");
