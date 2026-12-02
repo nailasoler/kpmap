@@ -14,11 +14,11 @@
 
 ## Status
 
-🚧 Under development. Current version: **v0.6**.
+🚧 Under development. Current version: **v0.7**.
 
 - Genomes: *K. pneumoniae* subsp. *pneumoniae* HS11286 ([GCF_000240185.1](https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/)) with two annotations (NCBI RefSeq and a PGAP reannotation), and *K. pneumoniae* ATCC 10031 ([GCF_051400875.1](https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_051400875.1/), draft) with its NCBI RefSeq annotation.
 - Genome/annotation selector, replicon selector, minimap, linear map with ruler, gene blocks by strand, colours and legend, pan/zoom.
-- Search (genes, identifiers, products, qualifiers, coordinates), hover tooltips, a details panel with every qualifier and NCBI links, and nucleotide/protein sequences to copy or download as FASTA.
+- Search (genes, identifiers, products, qualifiers, coordinates), a base-level sequence view with protein translation when zoomed in, hover tooltips, a details panel with every qualifier and NCBI links, and nucleotide/protein sequences to copy or download as FASTA (also whole replicons).
 - Shareable links: the URL keeps the dataset, region and selected gene.
 
 Live site: https://nailasoler.github.io/kpmap/
