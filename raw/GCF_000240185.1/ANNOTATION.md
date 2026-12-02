@@ -2,10 +2,12 @@
 
 This folder holds two annotations of the same assembly. Neither file is ever edited.
 
-| File | Source | Used by the build |
+| File | Source | KpMap dataset |
 |---|---|---|
-| `genomic.gbff` | NCBI RefSeq, downloaded with NCBI Datasets (annotation "Annotation submitted by NCBI RefSeq", 2020-06-02; locus tags `KPHS_*`) | as **reference** only: replicon names, types, topology, organism, strain, and the sequence check |
-| `genomic.reannotated.gbff` | reannotation by Naila Soler (Fredy Lab) with NCBI PGAP | **yes**: all features (see `build.json`) |
+| `genomic.gbff` | NCBI RefSeq, downloaded with NCBI Datasets (annotation "Annotation submitted by NCBI RefSeq", 2020-06-02; locus tags `KPHS_*`) | `GCF_000240185.1/refseq` (default). Also the **reference** for replicon names, types, topology, organism and strain |
+| `genomic.reannotated.gbff` | reannotation by Naila Soler (Fredy Lab) with NCBI PGAP | `GCF_000240185.1/pgap-2025` |
+
+Both are listed in `build.json`. The build stops unless the two files hold identical sequences (checked 2026-12-03: all 7 replicons identical), and the datasets share `data/GCF_000240185.1/*.seq`.
 
 ## Reannotation
 
@@ -65,3 +67,17 @@ Notable cases:
 - **Ribosomal slippage:** 11 CDS are two-part joins (prfB and others).
 - **dnaX:** annotated as a frameshifted pseudogene plus an Rfam "DnaX frameshifting element" misc_feature sharing its locus tag (feature ids `pgaptmp_001470` and `pgaptmp_001470_2`). RefSeq has two CDS fragments (KPHS_11970, KPHS_11980).
 - **Products:** 3,321 of the identical-coordinate genes have a different `/product` wording (PGAP naming conventions).
+
+## Cross-reference to RefSeq (in the KpMap build)
+
+The `pgap-2025` dataset carries three KpMap-derived qualifiers, added by `scripts/build_genome.py` (`crossref` in `build.json`). They are not in the GBFF:
+
+- `refseq_locus_tag` and `refseq_protein_id`: the RefSeq gene's `KPHS_*` tag and protein id;
+- `refseq_match`: `identical coordinates` (same location and type), or `same strand and stop codon` (CDS only).
+
+Result on 2026-12-03, 5,440 of 5,694 PGAP genes linked:
+
+- 4,857 with identical coordinates: 4,795 CDS (2 of them PGAP pseudogenes), 61 tRNA, 1 tmRNA. No rRNA matches, because the rRNA boundaries all differ.
+- 583 CDS with the same stop codon, 129 of them PGAP pseudogenes.
+- 254 genes without a RefSeq counterpart.
+- 5,378 linked genes carry a RefSeq protein id. These are `YP_*` accessions, the only protein ids in the RefSeq GBFF; it has no `WP_*` ids. The `WP_*` ids in PGAP's `/inference` are homology evidence, not RefSeq gene links.

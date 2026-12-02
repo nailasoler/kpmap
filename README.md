@@ -14,7 +14,7 @@
 
 ## Status
 
-🚧 Under development. Current version: **v0.3**: linear genome map of the reference strain *K. pneumoniae* subsp. *pneumoniae* HS11286 ([GCF_000240185.1](https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/)), reannotated with NCBI PGAP, with a coordinate ruler, gene blocks by strand, feature-type colours and legend, drag-to-pan and wheel/button zoom.
+🚧 Under development. Current version: **v0.4**: *K. pneumoniae* subsp. *pneumoniae* HS11286 ([GCF_000240185.1](https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/)) with two annotations (NCBI RefSeq and a PGAP reannotation) and a genome/annotation selector; linear map with ruler, gene blocks by strand, colours and legend, pan/zoom, replicon selector, search (genes, identifiers, products, qualifiers, coordinates) and shareable links.
 
 Live site: https://nailasoler.github.io/kpmap/
 
@@ -32,12 +32,13 @@ python -m http.server 8000   # then open http://localhost:8000
 
 ## Build the genome data
 
-Raw files go in `raw/<accession>/` exactly as downloaded from NCBI Datasets (`genomic.gbff`, `assembly_data_report.jsonl`, `sequence_report.jsonl`). Derived annotations (e.g. a PGAP reannotation) go next to them as `genomic.<variant>.gbff`, with their provenance in `ANNOTATION.md` and the choice of annotation in `build.json`. From the repository root:
+Each assembly has a folder `raw/<accession>/` with the files exactly as downloaded from NCBI Datasets (`genomic.gbff`, `assembly_data_report.jsonl`, `sequence_report.jsonl`). Derived annotations (e.g. a PGAP reannotation) go next to them as `genomic.<variant>.gbff`, with their provenance in `ANNOTATION.md`. `build.json` lists the annotations shown on the site. From the repository root:
 
 ```bash
 mamba env create -f environment.yml   # once
 conda activate kpmap
-python scripts/build_genome.py GCF_000240185.1   # convert, metadata, validate
+python scripts/build_genome.py --all  # every assembly: convert, cross-reference, validate, data/catalog.json
 ```
 
-Output goes to `data/<accession>/` (`genome.json`, `metadata.json` and one `.seq` file per replicon). See `notes/PROJECT.md` (section 6) for the data model.
+Output: `data/catalog.json` (every dataset), and per assembly `data/<accession>/` with `metadata.json`, one `.seq` file per replicon, and one folder per annotation with its `genome.json`. Adding a genome needs no code change, only a new `raw/<accession>/` folder with its `build.json`. See `notes/PROJECT.md` (section 6) for the data model.
+
