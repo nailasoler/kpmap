@@ -78,16 +78,6 @@ function blockPath(x0, x1, y, strand) {
     : `M${x1},${y}H${x0 + head}L${x0},${ym}L${x0 + head},${y1}H${x1}Z`;
 }
 
-/** Native hover title (replaced by the full tooltip in v0.5): name first, locus_tag in brackets. */
-function featureTitle(f) {
-  const name = featureName(f);
-  const tag = f.gene && f.locus_tag ? ` (${f.locus_tag})` : "";
-  const what = f.product ?? f.qualifiers?.note?.[0] ?? "";
-  const kind = f.pseudo ? `${f.type}, pseudogene` : f.type;
-  const strand = f.strand === 1 ? "+" : "−";
-  return `${name}${tag} · ${kind}${what ? ` · ${what}` : ""}\n${f.start.toLocaleString("en-US")}–${f.end.toLocaleString("en-US")} (${strand})`;
-}
-
 /** Pixel span of a feature, with at least 1 px and clamped near the plot. */
 function span(x, f, width) {
   let x0 = x(f.start - 1);
@@ -129,7 +119,6 @@ export function drawGenes(layer, genes, x, geo, rows, width) {
       const g = enter.append("g").attr("class", (f) => `feature${f.pseudo ? " is-pseudo" : ""}`);
       g.append("path").attr("class", "feature-block");
       g.append("text").attr("class", "feature-label").attr("dy", "0.35em").attr("text-anchor", "middle");
-      g.append("title").text(featureTitle);
       return g;
     });
 
@@ -196,9 +185,7 @@ export function drawLane(layer, features, x, geo, width) {
     .selectAll("rect.lane-feature")
     .data(features, (f) => f.id)
     .join((enter) => {
-      const r = enter.append("rect").attr("class", "lane-feature").attr("height", LANE_HEIGHT);
-      r.append("title").text(featureTitle);
-      return r;
+      return enter.append("rect").attr("class", "lane-feature").attr("height", LANE_HEIGHT);
     })
     .each(function (f) {
       const [x0, x1] = span(x, f, width);

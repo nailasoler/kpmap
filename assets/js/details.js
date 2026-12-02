@@ -1,0 +1,228 @@
+// Details panel (under the map) for the selected feature: summary, full
+// qualifier table with links to NCBI for known identifiers (plain links,
+// nothing is requested on load), and nucleotide / amino acid sequences with
+// Copy and Download FASTA.
+
+import { loadSequence } from "./data.js";
+import { featureName, formatInt, repliconLabel } from "./format.js";
+import {
+  ambiguousCount, copyText, downloadText, fastaFileName, fastaHeader, featureSequence, toFasta, wrap,
+} from "./sequence.js";
+
+const NCBI = "https://www.ncbi.nlm.nih.gov";
+const ACCESSION = /\b([A-Z]{2}_\d+(?:\.\d+)?)\b/g; // RefSeq-style accessions (WP_, YP_, NP_, NC_, NZ_...)
+const XREF_LABELS = { refseq_locus_tag: "RefSeq locus_tag", refseq_protein_id: "RefSeq protein_id", refseq_match: "RefSeq match" };
+let renderToken = 0;
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+function link(href, text) {
+  const a = el("a", "ext-link", text);
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.title = `Open in a new tab: ${href}`;
+  return a;
+}
+
+const proteinUrl = (id) => `${NCBI}/protein/${encodeURIComponent(id)}`;
+const geneSearchUrl = (tag) => `${NCBI}/gene/?term=${encodeURIComponent(tag)}`;
+
+/** Text with RefSeq-style accessions turned into NCBI links (for /inference etc.). */
+function withAccessionLinks(text, kind = "protein") {
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  for (const m of text.matchAll(ACCESSION)) {
+    frag.append(text.slice(last, m.index));
+    const id = m[1];
+    const isNucleotide = /^(NC|NZ|NG|NT|NW)_/.test(id);
+    frag.append(link(isNucleotide ? `${NCBI}/nuccore/${id}` : kind === "protein" ? proteinUrl(id) : geneSearchUrl(id), id));
+    last = m.index + id.length;
+  }
+  frag.append(text.slice(last));
+  return frag;
+}
+
+/** One qualifier value as DOM, with links for identifiers NCBI knows. */
+function qualifierValue(key, value, feature) {
+  if (value === "") return el("span", "muted", "(present)");
+  if (key === "protein_id" || key === "refseq_protein_id") {
+    return /^[A-Z]{2}_\d+(\.\d+)?$/.test(value) ? link(proteinUrl(value), value) : document.createTextNode(value);
+  }
+  if (key === "refseq_locus_tag" || key === "old_locus_tag") return link(geneSearchUrl(value), value);
+  if (key === "locus_tag" && !/^pgaptmp_/i.test(value)) return link(geneSearchUrl(value), value); // temporary tags are not in NCBI
+  if (key === "db_xref") {
+    const [db, id] = value.split(/:(.*)/s);
+    if (db === "GeneID") return link(`${NCBI}/gene/${encodeURIComponent(id)}`, value);
+    if (db === "taxon") return link(`${NCBI}/Taxonomy/Browser/wwwtax.cgi?id=${encodeURIComponent(id)}`, value);
+    return document.createTextNode(value);
+  }
+  if (key === "inference" || key === "note") return withAccessionLinks(value);
+  return document.createTextNode(value);
+}
+
+function summaryRow(dl, label, content) {
+  if (content === null || content === undefined || content === "") return;
+  dl.append(el("dt", null, label));
+  const dd = el("dd");
+  dd.append(typeof content === "string" ? document.createTextNode(content) : content);
+  dl.append(dd);
+}
+
+function noProteinReason(feature) {
+  if (feature.type !== "CDS") return `No protein sequence: ${feature.type} feature.`;
+  if (feature.pseudo) {
+    const note = feature.qualifiers?.note?.find((n) => /frameshift|incomplete|internal stop|missing/i.test(n));
+    const why = note ? note.match(/frameshifted|incomplete|internal stop|missing[^;.]*/i)?.[0] : null;
+    return `No protein sequence: pseudogene${why ? ` (${why})` : ""}; the annotation has no translation.`;
+  }
+  return "No protein sequence in the annotation.";
+}
+
+/** A sequence block: title, info, Copy, Download FASTA and the wrapped sequence. */
+function sequenceBlock({ title, info, seq, header, filename, kind }) {
+  const block = el("section", `seq-block is-${kind}`);
+  const head = el("div", "seq-head");
+  head.append(el("h3", "seq-title", title), el("span", "seq-info", info));
+  const fasta = toFasta(header, seq);
+  const status = el("span", "seq-status");
+  status.setAttribute("aria-live", "polite");
+  const copy = el("button", "tool-button is-text", "Copy");
+  copy.type = "button";
+  copy.addEventListener("click", async () => {
+    const ok = await copyText(fasta);
+    status.textContent = ok ? "Copied as FASTA" : "Copy failed: select the text below instead";
+    setTimeout(() => (status.textContent = ""), 2500);
+  });
+  const download = el("button", "tool-button is-text", "Download FASTA");
+  download.type = "button";
+  download.addEventListener("click", () => downloadText(filename, fasta));
+  head.append(copy, download, status);
+  const pre = el("pre", "seq-text");
+  pre.textContent = `${header}\n${wrap(seq)}`;
+  pre.dataset.sequence = seq; // plain sequence, for tests and selection tools
+  block.append(head, pre);
+  return block;
+}
+
+/**
+ * Render the details panel.
+ * @param {HTMLElement} container
+ * @param {object|null} feature
+ * @param {{genome: object, dataset: object, onClear: () => void}} ctx
+ */
+export function renderDetails(container, feature, { genome, dataset, onClear }) {
+  const token = ++renderToken;
+  if (!feature) {
+    container.replaceChildren(
+      el("p", "details-placeholder", "Select a gene (click it on the map or search) to see its annotation and sequences."),
+    );
+    return;
+  }
+  const replicon = genome.replicons.find((r) => r.id === feature.replicon);
+  const q = feature.qualifiers ?? {};
+  const strand = feature.strand === 1 ? "+" : "−";
+
+  // ---- Header
+  const head = el("div", "details-head");
+  head.append(el("h2", "details-title", featureName(feature)));
+  if (feature.gene && feature.locus_tag) head.append(el("span", "details-tag", feature.locus_tag));
+  for (const flag of [feature.type, feature.pseudo ? "pseudogene" : null, feature.partial ? "partial" : null].filter(Boolean)) {
+    head.append(el("span", `tip-badge${flag === feature.type ? "" : " is-flag"}`, flag));
+  }
+  const clear = el("button", "tool-button is-text details-clear", "Clear selection (Esc)");
+  clear.type = "button";
+  clear.addEventListener("click", onClear);
+  head.append(clear);
+
+  // ---- Summary
+  const dl = el("dl", "details-grid");
+  summaryRow(dl, "Product", feature.product ?? q.note?.[0]);
+  const loc = document.createDocumentFragment();
+  loc.append(
+    `${repliconLabel(replicon)} (`,
+    link(`${NCBI}/nuccore/${encodeURIComponent(replicon.id)}`, replicon.id),
+    `): ${formatInt(feature.start)}–${formatInt(feature.end)} (${strand})`,
+  );
+  summaryRow(dl, "Location", loc);
+  if (feature.parts.length > 1) {
+    summaryRow(dl, "Parts", feature.parts.map(([a, b]) => `${formatInt(a)}–${formatInt(b)}`).join(", ") + " (biological order)");
+  }
+  const bp = feature.end - feature.start + 1;
+  summaryRow(dl, "Length", `${formatInt(bp)} bp${feature.translation ? ` · ${formatInt(feature.translation.length)} aa` : ""}`);
+  // RefSeq cross-reference: ids with how the link was made, side by side.
+  if (q.refseq_locus_tag || q.refseq_protein_id) {
+    const xr = document.createDocumentFragment();
+    const ids = [...(q.refseq_locus_tag ?? []).map((t) => link(geneSearchUrl(t), t)), ...(q.refseq_protein_id ?? []).map((p) => link(proteinUrl(p), p))];
+    ids.forEach((node, i) => xr.append(...(i ? [" · ", node] : [node])));
+    if (q.refseq_match) xr.append(el("span", "xref-match", ` — match: ${q.refseq_match.join(", ")}`));
+    summaryRow(dl, "RefSeq link", xr);
+  }
+
+  // ---- Qualifier table (every qualifier; translation is in the sequences below)
+  const table = el("table", "qual-table");
+  const caption = el("caption", null, "All qualifiers");
+  table.append(caption);
+  for (const [key, values] of Object.entries(q)) {
+    if (key === "translation") continue;
+    const tr = el("tr");
+    const th = el("th", null, XREF_LABELS[key] ?? key);
+    if (XREF_LABELS[key]) th.title = "Added by the KpMap build (cross-reference), not in the GBFF";
+    const td = el("td");
+    values.forEach((v, i) => {
+      if (i) td.append(el("br"));
+      td.append(qualifierValue(key, v, feature));
+      if (key === "refseq_protein_id" && q.refseq_match) td.append(el("span", "xref-match", ` (${q.refseq_match[0]})`));
+    });
+    tr.append(th, td);
+    table.append(tr);
+  }
+
+  // ---- Sequences (nucleotide loaded from the shared .seq file)
+  const seqs = el("div", "details-seqs");
+  seqs.append(el("p", "muted", "Loading sequence…"));
+
+  container.replaceChildren(head, dl, table, seqs);
+
+  loadSequence(dataset, replicon.seq_file)
+    .then((repliconSeq) => {
+      if (token !== renderToken) return; // another feature was selected meanwhile
+      const nt = featureSequence(repliconSeq, feature.parts, feature.strand);
+      const header = fastaHeader(feature, replicon);
+      const amb = ambiguousCount(nt);
+      const blocks = [
+        sequenceBlock({
+          title: "Nucleotide sequence",
+          info: `${formatInt(nt.length)} bp${feature.strand === -1 ? " · reverse complement (− strand)" : ""}${amb ? ` · ${amb} ambiguous base${amb > 1 ? "s" : ""} (N or IUPAC)` : ""}`,
+          seq: nt,
+          header,
+          filename: fastaFileName(feature, "fna"),
+          kind: "nt",
+        }),
+      ];
+      if (feature.translation) {
+        blocks.push(
+          sequenceBlock({
+            title: "Amino acid sequence",
+            info: `${formatInt(feature.translation.length)} aa · from the annotation's /translation`,
+            seq: feature.translation,
+            header,
+            filename: fastaFileName(feature, "faa"),
+            kind: "aa",
+          }),
+        );
+      } else {
+        blocks.push(el("p", "seq-note", noProteinReason(feature)));
+      }
+      seqs.replaceChildren(...blocks);
+    })
+    .catch((err) => {
+      console.error(err);
+      if (token === renderToken) seqs.replaceChildren(el("p", "seq-note is-error", "The sequence could not be loaded."));
+    });
+}

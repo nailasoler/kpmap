@@ -768,3 +768,261 @@ a.sidebar-link:focus-visible {
   margin-left: var(--sidebar-width);
   padding: 20px;
 }
+
+/* ---------- Long replicon lists (draft assemblies) ---------- */
+
+.info-replicons-more {
+  width: 100%;
+}
+
+.info-replicons-more summary {
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.info-replicons-more .replicon-list {
+  max-height: 180px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
+/* ---------- Minimap ---------- */
+
+.minimap {
+  display: block;
+  margin-bottom: 4px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.minimap-track {
+  fill: var(--color-bg);
+  stroke: var(--color-border);
+}
+
+.minimap-mid {
+  stroke: #d0d7de;
+}
+
+.minimap-ticks {
+  stroke: #57606a;
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.minimap-gaps {
+  stroke: #cf222e;
+  stroke-opacity: 0.8;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.minimap-window {
+  fill: rgba(31, 111, 235, 0.14);
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+  cursor: grab;
+}
+
+.minimap.is-dragging,
+.minimap.is-dragging .minimap-window {
+  cursor: grabbing;
+}
+
+/* ---------- Tooltip ---------- */
+
+.kp-tooltip {
+  position: fixed;
+  z-index: 50;
+  max-width: min(440px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(31, 35, 40, 0.18);
+  pointer-events: none; /* never blocks dragging or clicks */
+}
+
+.kp-tooltip[hidden] {
+  display: none;
+}
+
+.tip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.tip-badge {
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+.tip-badge.is-flag {
+  color: #9a6700;
+  background: #fff8c5;
+  border-color: #eac54f;
+}
+
+.tip-table {
+  border-collapse: collapse;
+}
+
+.tip-table th {
+  padding: 1px 10px 1px 0;
+  font-weight: 400;
+  color: var(--color-text-muted);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.tip-table td {
+  padding: 1px 0;
+  overflow-wrap: anywhere;
+}
+
+.tip-table tr.is-xref td {
+  color: var(--color-accent);
+}
+
+/* ---------- Details panel ---------- */
+
+.details-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.details-head .details-title {
+  margin: 0;
+}
+
+.details-tag {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.details-head .details-clear {
+  margin-left: auto;
+}
+
+.ext-link {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.ext-link:hover {
+  text-decoration: underline;
+}
+
+.xref-match {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.qual-table {
+  width: 100%;
+  margin: 4px 0 14px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.qual-table caption {
+  padding: 0 0 4px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.qual-table th,
+.qual-table td {
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--color-border);
+}
+
+.qual-table th {
+  width: 1%;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.qual-table td {
+  overflow-wrap: anywhere;
+}
+
+.details-seqs {
+  display: grid;
+  gap: 12px;
+}
+
+.seq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.seq-title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.seq-info {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.seq-status {
+  font-size: 12px;
+  color: #1a7f37;
+}
+
+.seq-text {
+  max-height: 220px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.seq-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.seq-note.is-error {
+  color: #b42318;
+}

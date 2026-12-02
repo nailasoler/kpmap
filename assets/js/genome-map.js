@@ -1,5 +1,5 @@
-// Linear map of one replicon of one dataset: ruler, gene blocks, misc lane,
-// selection outline and position marker. Rebuilt when the dataset or the
+// Linear map of one replicon of one dataset: minimap, ruler, gene blocks,
+// axis lane, selection outline, position marker and hover tooltip. Rebuilt when the dataset or the
 // replicon changes; pan/zoom state lives in the viewport (scale.js).
 
 import d3 from "./d3.js";
@@ -7,6 +7,8 @@ import { visibleFeatures } from "./layout.js";
 import { createViewport } from "./scale.js";
 import { drawRuler } from "./ruler.js";
 import { drawGenes, drawLane, geometry, rowBox } from "./features.js";
+import { createMinimap } from "./minimap.js";
+import { createTooltip } from "./tooltip.js";
 
 const MARGIN_LEFT = 28; // room for the strand labels
 const MARGIN_RIGHT = 12;
@@ -21,7 +23,7 @@ let clipCounter = 0;
  * @param {string|null} [options.selectedId]
  * @param {number|null} [options.marker] - 1-based position to mark
  * @param {(win: {start, end, span}) => void} options.onViewChange
- * @param {(feature: object) => void} options.onSelect
+ * @param {(feature: object|null) => void} options.onSelect - null when empty map space is clicked
  */
 export function createMap(mapEl, prepared, options) {
   const { replicon } = prepared;
@@ -31,6 +33,13 @@ export function createMap(mapEl, prepared, options) {
   let marker = options.marker ?? null;
 
   mapEl.replaceChildren();
+  const minimap = createMinimap(mapEl, prepared, {
+    marginLeft: MARGIN_LEFT,
+    onMoveWindow: (start) => {
+      const { span } = viewport.window();
+      viewport.goTo(start, start + span - 1, 0);
+    },
+  });
   const svg = d3.select(mapEl).append("svg").attr("class", "map-svg").attr("height", geo.height);
   const clipId = `kpmap-map-clip-${++clipCounter}`;
   const clipRect = svg.append("defs").append("clipPath").attr("id", clipId).append("rect").attr("height", geo.height);
@@ -60,13 +69,29 @@ export function createMap(mapEl, prepared, options) {
     onChange: schedule,
   });
 
-  // Click on a gene (or lane feature) selects it; drags do not count as clicks.
+  // Click on a gene (or lane feature) selects it; a click on empty space clears
+  // the selection. Drags do not count as clicks (zoom.clickDistance).
+  const featureAt = (target) => {
+    const el = target.closest?.("g.feature, rect.lane-feature");
+    return el ? d3.select(el).datum() : null;
+  };
   plot.on("click", (event) => {
-    const el = event.target.closest("g.feature, rect.lane-feature");
-    if (!el) return;
-    const feature = d3.select(el).datum();
+    const feature = featureAt(event.target);
     if (feature) options.onSelect(feature);
+    else if (event.target.closest?.(".plot") && !event.target.closest(".ruler")) options.onSelect(null);
   });
+
+  // Hover tooltip: never while dragging or zooming; hidden on any press.
+  const tooltip = createTooltip();
+  plot.on("pointermove", (event) => {
+    if (plot.classed("is-dragging") || event.buttons) return tooltip.hide();
+    const feature = featureAt(event.target);
+    if (feature) tooltip.hover(feature, replicon, event.clientX, event.clientY);
+    else tooltip.hide();
+  });
+  plot.on("pointerleave", () => tooltip.hide());
+  plot.on("pointerdown", () => tooltip.hide());
+  plot.on("wheel.tooltip", () => tooltip.hide());
 
   function render() {
     frame = 0;
@@ -104,7 +129,9 @@ export function createMap(mapEl, prepared, options) {
     } else {
       markerLine.attr("display", "none");
     }
-    options.onViewChange(viewport.window());
+    const win = viewport.window();
+    minimap.update(win);
+    options.onViewChange(win);
   }
 
   const resize = () => {
@@ -112,6 +139,7 @@ export function createMap(mapEl, prepared, options) {
     svg.attr("width", mapEl.clientWidth);
     clipRect.attr("width", width);
     hitArea.attr("width", width);
+    minimap.resize(width, mapEl.clientWidth);
     viewport.setSize(width, geo.height);
     schedule();
   };
@@ -144,6 +172,7 @@ export function createMap(mapEl, prepared, options) {
       return selectedId;
     },
     destroy() {
+      tooltip.hide();
       observer.disconnect();
       if (frame) cancelAnimationFrame(frame);
       mapEl.replaceChildren();

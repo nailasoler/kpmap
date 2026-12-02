@@ -1,7 +1,7 @@
 // Genome view: dataset selector, info box, toolbar (replicon, zoom, search),
-// legend, linear map and selection summary. State lives in the URL hash:
+// legend, minimap + linear map, hover tooltip and details panel (annotation and
+// sequences). State lives in the URL hash:
 //   #dataset=<accession>/<annotation>&replicon=<id>&start=<n>&end=<n>&feature=<id>
-// Tooltip and details panel come in v0.5, sequences in v0.6.
 
 import { loadCatalog, loadGenome } from "./data.js";
 import { renderDatasetSelector } from "./dataset-selector.js";
@@ -12,7 +12,7 @@ import { renderLegend } from "./legend.js";
 import { createNavigation } from "./navigation.js";
 import { createSearchBox } from "./search-box.js";
 import { buildIndex, paddedWindow } from "./search.js";
-import { featureName, formatInt } from "./format.js";
+import { renderDetails as renderPanel } from "./details.js";
 import { intParam, writeHash } from "./url-state.js";
 
 const INITIAL_SPAN = 20000; // bp shown when a replicon opens without a window
@@ -53,7 +53,7 @@ export function renderGenomeView(main, { params }) {
       <div class="map" id="map" tabindex="0" aria-label="Genome map. Drag or use the arrow keys to move, scroll or press + and − to zoom. Click a gene to select it.">
         <p class="map-status">Loading…</p>
       </div>
-      <p class="map-hint">Drag to move · scroll or +/− to zoom · ←/→ keys to pan · 0 for the whole replicon · click a gene to select it</p>
+      <p class="map-hint">Drag to move · scroll or +/− to zoom · ←/→ keys to pan · 0 for the whole replicon · click a gene for details, empty space or Esc to clear · drag the overview to pan</p>
     </div>
 
     <section class="details" id="details" aria-label="Selected feature"></section>
@@ -276,48 +276,21 @@ export function renderGenomeView(main, { params }) {
     ui.map.focus({ preventScroll: true });
   }
 
-  // ---- Selection summary (full details panel in v0.5) ---------------------
+  // ---- Details panel ----------------------------------------------------
   function renderDetails(feature) {
-    if (!feature) {
-      ui.details.innerHTML = `<p class="details-placeholder">Select a gene (click it or search) to see a summary. Full details and sequences come in v0.5–v0.6.</p>`;
-      return;
-    }
-    const replicon = state.genome.replicons.find((r) => r.id === feature.replicon);
-    const q = feature.qualifiers ?? {};
-    const rows = [
-      ["Type", feature.pseudo ? `${feature.type} (pseudogene)` : feature.type],
-      ["locus_tag", feature.locus_tag],
-      ["Gene", feature.gene],
-      ["Product", feature.product ?? q.note?.[0]],
-      ["Location", `${replicon.name} (${replicon.id}): ${formatInt(feature.start)}–${formatInt(feature.end)} (${feature.strand === 1 ? "+" : "−"})`],
-      ["Length", `${formatInt(feature.end - feature.start + 1)} bp${feature.translation ? ` · ${formatInt(feature.translation.length)} aa` : ""}`],
-      ["protein_id", q.protein_id?.join(", ")],
-      ["RefSeq locus_tag", q.refseq_locus_tag?.join(", ")],
-      ["RefSeq protein_id", q.refseq_protein_id?.join(", ")],
-      ["RefSeq match", q.refseq_match?.join(", ")],
-    ].filter(([, v]) => v);
-
-    const title = document.createElement("h2");
-    title.className = "details-title";
-    title.textContent = featureName(feature);
-    const dl = document.createElement("dl");
-    dl.className = "details-grid";
-    for (const [k, v] of rows) {
-      const dt = document.createElement("dt");
-      dt.textContent = k;
-      const dd = document.createElement("dd");
-      dd.textContent = v;
-      dl.append(dt, dd);
-    }
-    const clear = document.createElement("button");
-    clear.type = "button";
-    clear.className = "tool-button is-text details-clear";
-    clear.textContent = "Clear selection";
-    clear.addEventListener("click", () => select(null));
-    ui.details.replaceChildren(title, dl, clear);
+    renderPanel(ui.details, feature, { genome: state.genome, dataset: state.dataset, onClear: () => select(null) });
   }
 
-  renderDetails(null);
+  // Esc clears the selection (unless typing in a field; the search box handles its own Esc).
+  const onKey = (event) => {
+    if (!view.isConnected) return document.removeEventListener("keydown", onKey);
+    if (event.key !== "Escape" || !state.selectedId) return;
+    if (event.target.closest?.("input, select, textarea")) return;
+    select(null);
+  };
+  document.addEventListener("keydown", onKey);
+
+  ui.details.innerHTML = `<p class="details-placeholder">Select a gene (click it on the map or search) to see its annotation and sequences.</p>`;
   start(params);
 
   return {
