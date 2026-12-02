@@ -7,7 +7,7 @@ This folder holds two annotations of the same assembly. Neither file is ever edi
 | `genomic.gbff` | NCBI RefSeq, downloaded with NCBI Datasets (annotation "Annotation submitted by NCBI RefSeq", 2020-06-02; locus tags `KPHS_*`) | `GCF_000240185.1/refseq` (default). Also the **reference** for replicon names, types, topology, organism and strain |
 | `genomic.reannotated.gbff` | reannotation by Naila Soler (Fredy Lab) with NCBI PGAP | `GCF_000240185.1/pgap-2025` |
 
-Both are listed in `build.json`. The build stops unless the two files hold identical sequences (checked 2026-12-03: all 7 replicons identical), and the datasets share `data/GCF_000240185.1/*.seq`.
+Both are listed in `build.json`. The build stops unless the two files hold identical sequences (checked 2026-12-02: all 7 replicons identical), and the datasets share `data/GCF_000240185.1/*.seq`.
 
 ## Reannotation
 
@@ -75,7 +75,7 @@ The `pgap-2025` dataset carries three KpMap-derived qualifiers, added by `script
 - `refseq_locus_tag` and `refseq_protein_id`: the RefSeq gene's `KPHS_*` tag and protein id;
 - `refseq_match`: `identical coordinates` (same location and type), or `same strand and stop codon` (CDS only).
 
-Result on 2026-12-03, 5,440 of 5,694 PGAP genes linked:
+Result on 2026-12-02, 5,440 of 5,694 PGAP genes linked:
 
 - 4,857 with identical coordinates: 4,795 CDS (2 of them PGAP pseudogenes), 61 tRNA, 1 tmRNA. No rRNA matches, because the rRNA boundaries all differ.
 - 583 CDS with the same stop codon, 129 of them PGAP pseudogenes.
