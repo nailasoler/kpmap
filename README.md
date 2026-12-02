@@ -14,7 +14,7 @@
 
 ## Status
 
-🚧 Under development. Current version: **v0.3**: linear genome map of the reference strain *K. pneumoniae* subsp. *pneumoniae* HS11286 ([GCF_000240185.1](https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/)) with a coordinate ruler, gene blocks by strand, feature-type colours and legend, drag-to-pan and wheel/button zoom.
+🚧 Under development. Current version: **v0.3**: linear genome map of the reference strain *K. pneumoniae* subsp. *pneumoniae* HS11286 ([GCF_000240185.1](https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000240185.1/)), reannotated with NCBI PGAP, with a coordinate ruler, gene blocks by strand, feature-type colours and legend, drag-to-pan and wheel/button zoom.
 
 Live site: https://nailasoler.github.io/kpmap/
 
@@ -32,14 +32,12 @@ python -m http.server 8000   # then open http://localhost:8000
 
 ## Build the genome data
 
-Raw files go in `raw/<accession>/` exactly as downloaded from NCBI Datasets (`genomic.gbff`, `assembly_data_report.jsonl`, `sequence_report.jsonl`). From the repository root:
+Raw files go in `raw/<accession>/` exactly as downloaded from NCBI Datasets (`genomic.gbff`, `assembly_data_report.jsonl`, `sequence_report.jsonl`). Derived annotations (e.g. a PGAP reannotation) go next to them as `genomic.<variant>.gbff`, with their provenance in `ANNOTATION.md` and the choice of annotation in `build.json`. From the repository root:
 
 ```bash
 mamba env create -f environment.yml   # once
 conda activate kpmap
-python scripts/gbff_to_json.py raw/GCF_000240185.1/genomic.gbff --id GCF_000240185.1
-python scripts/ncbi_metadata.py raw/GCF_000240185.1
-python scripts/validate_data.py raw/GCF_000240185.1/genomic.gbff data/GCF_000240185.1
+python scripts/build_genome.py GCF_000240185.1   # convert, metadata, validate
 ```
 
 Output goes to `data/<accession>/` (`genome.json`, `metadata.json` and one `.seq` file per replicon). See `notes/PROJECT.md` (section 6) for the data model.

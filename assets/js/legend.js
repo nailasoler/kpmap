@@ -1,6 +1,11 @@
 // Feature-type legend (always visible above the map).
 
-import { legendEntries } from "./palette.js";
+import { legendEntries, styleKey } from "./palette.js";
+
+/** Feature types drawn with the "other" style, for the legend label. */
+function otherTypes(features) {
+  return [...new Set(features.filter((f) => styleKey(f) === "other").map((f) => f.type))].sort();
+}
 
 /**
  * @param {HTMLElement} container
@@ -17,7 +22,7 @@ export function renderLegend(container, features) {
     swatch.style.setProperty("--swatch", entry.color);
     swatch.setAttribute("aria-hidden", "true");
 
-    item.append(swatch, entry.label);
+    item.append(swatch, entry.key === "other" ? `other (${otherTypes(features).join(", ")})` : entry.label);
     container.append(item);
   }
 }

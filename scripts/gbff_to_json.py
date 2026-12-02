@@ -2,7 +2,10 @@
 """Convert a GenBank flat file (GBFF) into KpMap data files.
 
 Usage:
-    python scripts/gbff_to_json.py raw/<accession>/genomic.gbff [--id <genome_id>] [--out data] [--pretty]
+    python scripts/gbff_to_json.py raw/<accession>/<annotation>.gbff [--id <genome_id>]
+        [--reference raw/<accession>/genomic.gbff] [--annotation-info <json>] [--out data] [--pretty]
+
+Normally called through scripts/build_genome.py, which reads raw/<accession>/build.json.
 
 Writes:
     data/<genome_id>/genome.json        metadata, replicons and features
@@ -10,6 +13,15 @@ Writes:
 
 If --id is omitted, the name of the GBFF's parent folder is used
 (raw/<accession>/genomic.gbff -> <accession>).
+
+--reference: for derived annotations (e.g. a PGAP reannotation) whose records
+lost replicon details. Replicon name, type, topology, description, organism
+and strain are taken from the reference GBFF (the untouched NCBI original);
+features come from the input. The build stops if any sequence differs.
+
+--annotation-info: JSON object with annotation provenance (label, tool,
+version, date, based_on, ...) stored as genome.json "annotation", next to
+counts computed from the build.
 
 Conventions (see notes/PROJECT.md, section 6):
 - coordinates are 1-based inclusive; strand is 1 or -1;
@@ -41,6 +53,8 @@ def first(qualifiers, key):
 
 
 def replicon_info(record):
+    # Note: derived GBFFs may lack /plasmid and say "chromosome" for every
+    # record; pass --reference so these come from the original instead.
     """Return (name, type, source qualifiers) for a GenBank record."""
     source = next((f for f in record.features if f.type == "source"), None)
     quals = source.qualifiers if source is not None else {}
@@ -110,6 +124,28 @@ def build_feature(feature, record, replicon_id, circular):
     return entry
 
 
+GENE_LIKE = GENE_PARTNER_TYPES | {"gene"}
+RNA_TYPES = GENE_PARTNER_TYPES - {"CDS"}
+
+
+def summarize(features):
+    """Counts shown in the info box (computed from the build, not the NCBI report)."""
+    by_type = {}
+    for f in features:
+        by_type[f["type"]] = by_type.get(f["type"], 0) + 1
+    genes = [f for f in features if f["type"] in GENE_LIKE]
+    return {
+        "features_total": len(features),
+        "features_by_type": dict(sorted(by_type.items())),
+        "genes_total": len(genes),
+        "genes_protein_coding": sum(1 for f in genes if f["type"] == "CDS" and not f["pseudo"]),
+        "genes_rna": sum(1 for f in genes if f["type"] in RNA_TYPES and not f["pseudo"]),
+        "pseudogenes": sum(1 for f in genes if f["pseudo"]),
+        "features_with_gene_symbol": sum(1 for f in features if f.get("gene")),
+        "genes_with_gene_symbol": sum(1 for f in genes if f.get("gene")),
+    }
+
+
 def merge_gene(target, gene):
     """Union of qualifiers; values already on the CDS/RNA win."""
     for key, values in gene["qualifiers"].items():
@@ -120,7 +156,32 @@ def merge_gene(target, gene):
     target["pseudo"] = target["pseudo"] or gene["pseudo"]
 
 
-def convert(gbff, genome_id, out_dir, pretty=False):
+def load_reference(path):
+    """Replicon details from the reference GBFF, keyed by record id (sequences kept for checking)."""
+    reference = {}
+    for record in SeqIO.parse(str(path), "genbank"):
+        name, rtype, src = replicon_info(record)
+        reference[record.id] = {
+            "name": name,
+            "type": rtype,
+            "topology": record.annotations.get("topology", "linear"),
+            "description": record.description,
+            "organism": first(src, "organism"),
+            "strain": first(src, "strain"),
+            "seq": str(record.seq).upper(),
+        }
+    return reference
+
+
+def relpath(path):
+    try:
+        return path.resolve().relative_to(Path.cwd()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def convert(gbff, genome_id, out_dir, pretty=False, reference_path=None, annotation_info=None):
+    reference = load_reference(reference_path) if reference_path else None
     genome_dir = out_dir / genome_id
     genome_dir.mkdir(parents=True, exist_ok=True)
 
@@ -130,9 +191,19 @@ def convert(gbff, genome_id, out_dir, pretty=False):
 
     for record in SeqIO.parse(str(gbff), "genbank"):
         name, rtype, src = replicon_info(record)
+        topology = record.annotations.get("topology", "linear")
+        description = record.description
+        if reference is not None:
+            ref = reference.get(record.id)
+            if ref is None:
+                raise SystemExit(f"{record.id}: not found in reference {reference_path}")
+            if ref["seq"] != str(record.seq).upper():
+                raise SystemExit(f"{record.id}: sequence differs from reference {reference_path}; refusing to mix them")
+            name, rtype, topology, description = ref["name"], ref["type"], ref["topology"], ref["description"]
+            organism = organism or ref["organism"]
+            strain = strain or ref["strain"]
         organism = organism or first(src, "organism")
         strain = strain or first(src, "strain")
-        topology = record.annotations.get("topology", "linear")
         circular = topology == "circular"
 
         seq_file = f"{record.id}.seq"
@@ -145,7 +216,7 @@ def convert(gbff, genome_id, out_dir, pretty=False):
                 "length": len(record.seq),
                 "topology": topology,
                 "seq_file": seq_file,
-                "description": record.description,
+                "description": description,
             }
         )
 
@@ -181,16 +252,18 @@ def convert(gbff, genome_id, out_dir, pretty=False):
         seen[base] = count + 1
         entry["id"] = base if count == 0 else f"{base}_{count + 1}"
 
-    try:
-        source_file = gbff.resolve().relative_to(Path.cwd()).as_posix()
-    except ValueError:
-        source_file = gbff.as_posix()
+    annotation = dict(annotation_info or {})
+    annotation["source_file"] = relpath(gbff)
+    if reference_path:
+        annotation["reference_file"] = relpath(reference_path)
+    annotation["counts"] = summarize(features)
 
     genome = {
         "id": genome_id,
         "organism": organism,
         "strain": strain,
-        "source_file": source_file,
+        "source_file": relpath(gbff),
+        "annotation": annotation,
         "replicons": replicons,
         "features": features,
     }
@@ -207,10 +280,18 @@ def main(argv=None):
     parser.add_argument("--id", dest="genome_id", help="genome id (default: parent folder name)")
     parser.add_argument("--out", type=Path, default=Path("data"), help="output root (default: data)")
     parser.add_argument("--pretty", action="store_true", help="indent JSON for debugging")
+    parser.add_argument("--reference", type=Path, help="original GBFF providing replicon details (sequences must match)")
+    parser.add_argument("--annotation-info", type=json.loads, default=None, help="JSON object with annotation provenance")
     args = parser.parse_args(argv)
 
     genome_id = args.genome_id or args.gbff.resolve().parent.name
-    genome, stats = convert(args.gbff, genome_id, args.out, args.pretty)
+    genome, stats = convert(args.gbff, genome_id, args.out, args.pretty, args.reference, args.annotation_info)
+    report(genome, stats, args.out / genome_id)
+    return 0
+
+
+def report(genome, stats, out_dir):
+    genome_id = genome["id"]
 
     counts = {}
     for f in genome["features"]:
@@ -220,8 +301,12 @@ def main(argv=None):
         print(f"  {r['id']:<14} {r['name']:<11} {r['type']:<10} {r['length']:>9,} bp  {r['topology']}")
     print("Features written: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
     print(f"gene features merged into CDS/RNA: {stats['merged_genes']}; kept unpaired: {stats['unpaired_genes']}")
-    print(f"Output: {args.out / genome_id}/")
-    return 0
+    c = genome["annotation"]["counts"]
+    print(
+        f"Genes: {c['genes_total']} ({c['genes_protein_coding']} protein-coding, {c['genes_rna']} RNA, "
+        f"{c['pseudogenes']} pseudogenes); features with /gene: {c['features_with_gene_symbol']}"
+    )
+    print(f"Output: {out_dir}/")
 
 
 if __name__ == "__main__":

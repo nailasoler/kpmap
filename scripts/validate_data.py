@@ -10,8 +10,8 @@ Checks:
   3. every feature's sequence rebuilt from the .seq file with `parts`
      (reverse-complemented on the - strand) equals Biopython's feature.extract();
      3 random + strand and 3 random - strand CDS are printed as examples;
-  4. every CDS translated from the .seq-derived sequence (table 11 / transl_table)
-     equals the GBFF /translation;
+  4. every CDS translated from the .seq-derived sequence (table 11 / transl_table,
+     honouring /transl_except) equals the GBFF /translation;
   5. every feature lies inside its replicon; ids are unique;
   6. if metadata.json exists: accession, replicon ids/lengths and total length
      agree with genome.json.
@@ -22,12 +22,14 @@ Exit code 0 only if every check passes.
 import argparse
 import json
 import random
+import re
 import sys
 from collections import Counter
 from pathlib import Path
 
 from Bio import SeqIO
 from Bio.Seq import Seq
+from Bio.SeqUtils import seq1
 
 COMPLEMENT = str.maketrans("ACGTRYKMBVDHNSWacgtrykmbvdhnsw", "TGCAYRMKVBHDNSWtgcayrmkvbhdnsw")
 GENE_PARTNER_TYPES = {"CDS", "tRNA", "rRNA", "tmRNA", "ncRNA", "misc_RNA"}
@@ -35,6 +37,48 @@ GENE_PARTNER_TYPES = {"CDS", "tRNA", "rRNA", "tmRNA", "ncRNA", "misc_RNA"}
 
 def revcomp(seq):
     return seq.translate(COMPLEMENT)[::-1]
+
+
+TRANSL_EXCEPT = re.compile(r"pos:(complement\()?(\d+)\.\.(\d+)\)?,aa:(\w+)")
+SPECIAL_AA = {"Sec": "U", "Pyl": "O", "TERM": "*", "OTHER": "X"}
+
+
+def translate_cds(nt, parts, strand, table, transl_except=(), partial=False, codon_start=1):
+    """Translate like Biopython cds=True, honouring /transl_except (e.g. selenocysteine).
+
+    Partial CDS (fuzzy `<`/`>` ends) have no guaranteed start or stop codon:
+    they are translated from /codon_start without those checks, dropping a
+    trailing stop if present.
+
+    Each exception codon is swapped for a neutral sense codon before
+    translating, then its residue is set to the annotated amino acid.
+    """
+    positions = []  # genomic position of every base of nt, in biological order
+    for start, end in parts:
+        positions.extend(range(start, end + 1) if strand == 1 else range(end, start - 1, -1))
+    fixes = {}
+    for text in transl_except:
+        m = TRANSL_EXCEPT.search(text)
+        if not m:
+            raise ValueError(f"unsupported transl_except {text!r}")
+        first_base = int(m.group(3)) if strand == -1 else int(m.group(2))
+        index = positions.index(first_base)
+        fixes[index // 3] = SPECIAL_AA.get(m.group(4)) or seq1(m.group(4))
+    offset = codon_start - 1 if partial else 0
+    fixes = {i - offset // 3: aa for i, aa in fixes.items()} if offset else fixes
+    body = nt[offset:]
+    body = body[: len(body) - len(body) % 3] if partial else body
+    codons = [body[i : i + 3] for i in range(0, len(body), 3)]
+    for i in fixes:
+        codons[i] = "TGG"
+    if partial:
+        protein = list(str(Seq("".join(codons)).translate(table=table)).rstrip("*"))
+    else:
+        protein = list(str(Seq("".join(codons)).translate(table=table, cds=True)))
+    for i, aa in fixes.items():
+        if i < len(protein):
+            protein[i] = aa
+    return "".join(protein)
 
 
 def seq_from_parts(replicon_seq, parts, strand):
@@ -138,7 +182,7 @@ def main(argv=None):
 
     # 4. Translations -----------------------------------------------------------
     print("4. Translations from .seq vs GBFF /translation")
-    bad_tr, computed_notes, compared = [], 0, 0
+    bad_tr, computed_notes, compared, with_except = [], 0, 0, 0
     for feat in cds:
         if feat.get("translation_note") == "computed":
             computed_notes += 1
@@ -146,8 +190,14 @@ def main(argv=None):
             continue
         table = int(feat["qualifiers"].get("transl_table", ["11"])[0])
         nt = seq_from_parts(seqs[feat["replicon"]], feat["parts"], feat["strand"])
+        exceptions = feat["qualifiers"].get("transl_except", [])
+        with_except += bool(exceptions)
         try:
-            protein = str(Seq(nt).translate(table=table, cds=True))
+            protein = translate_cds(
+                nt, feat["parts"], feat["strand"], table, exceptions,
+                partial=feat.get("partial", False),
+                codon_start=int(feat["qualifiers"].get("codon_start", ["1"])[0]),
+            )
         except Exception as exc:  # noqa: BLE001
             protein = f"<error: {exc}>"
         compared += 1
@@ -155,6 +205,10 @@ def main(argv=None):
             bad_tr.append(feat["id"])
     check(not bad_tr, f"{compared} CDS compared, {len(bad_tr)} mismatches" + (f": {bad_tr[:10]}" if bad_tr else ""))
     print(f"         CDS with computed translation (no /translation in GBFF): {computed_notes}")
+    print(
+        f"         CDS with /transl_except applied: {with_except}; multi-part CDS: {sum(len(f['parts']) > 1 for f in cds)}; "
+        f"partial CDS (no start/stop check): {sum(bool(f.get('partial')) for f in cds)}"
+    )
 
     # 5. Bounds and ids ---------------------------------------------------------
     print("5. Bounds and ids")
@@ -179,6 +233,9 @@ def main(argv=None):
         check(meta_reps == lengths, f"replicon ids and lengths match ({len(meta_reps)} in metadata)")
         total = meta.get("stats", {}).get("total_length")
         check(total == sum(lengths.values()), f"total length {total} == sum of replicons {sum(lengths.values())}")
+        if "build" in meta or "annotation" in genome:
+            same = meta.get("build", {}).get("counts") == genome.get("annotation", {}).get("counts")
+            check(same, "metadata build counts match genome.json annotation counts")
 
     print()
     if failures:

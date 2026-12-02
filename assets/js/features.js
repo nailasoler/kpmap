@@ -1,11 +1,12 @@
 // Gene blocks (DNAPlotter style): + strand above the axis with arrowheads
 // pointing right, − strand below with arrowheads pointing left; overlapping
-// features stacked in rows; locus_tag labels only when they fit.
+// features stacked in rows; labels (gene symbol, else locus_tag) only when they fit.
 // misc_feature is drawn as a thin, faint mark in a lane next to the axis.
 
 import d3 from "./d3.js";
 import { RULER_HEIGHT } from "./ruler.js";
 import { inkOn, styleFor } from "./palette.js";
+import { featureName } from "./format.js";
 
 const ROW_HEIGHT = 16;
 const ROW_GAP = 5;
@@ -71,10 +72,14 @@ function blockPath(x0, x1, y, strand) {
     : `M${x1},${y}H${x0 + head}L${x0},${ym}L${x0 + head},${y1}H${x1}Z`;
 }
 
+/** Native hover title (replaced by the full tooltip in v0.5): name first, locus_tag in brackets. */
 function featureTitle(f) {
+  const name = featureName(f);
+  const tag = f.gene && f.locus_tag ? ` (${f.locus_tag})` : "";
   const what = f.product ?? f.qualifiers?.note?.[0] ?? "";
+  const kind = f.pseudo ? `${f.type}, pseudogene` : f.type;
   const strand = f.strand === 1 ? "+" : "−";
-  return `${f.locus_tag ?? f.id} · ${f.type}${what ? ` · ${what}` : ""}\n${f.start.toLocaleString("en-US")}–${f.end.toLocaleString("en-US")} (${strand})`;
+  return `${name}${tag} · ${kind}${what ? ` · ${what}` : ""}\n${f.start.toLocaleString("en-US")}–${f.end.toLocaleString("en-US")} (${strand})`;
 }
 
 /** Pixel span of a feature, with at least 1 px and clamped near the plot. */
@@ -135,7 +140,7 @@ export function drawGenes(layer, genes, x, geo, rows, width) {
 
     // Label: centred on the visible part of the block body, only if it fits.
     const text = g.select("text");
-    const label = f.locus_tag ?? f.id;
+    const label = featureName(f);
     const fullWidth = (f.end - f.start + 1) / bpPerPx;
     let shown = false;
     if (fullWidth >= MIN_LABEL_PX) {

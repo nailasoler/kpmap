@@ -1,6 +1,9 @@
 // Genome info box: fixed summary of the loaded assembly, shown above the
-// genome view. Content comes from data/<genome_id>/metadata.json, which is
-// built from the NCBI Datasets reports (scripts/ncbi_metadata.py).
+// genome view. Content comes from data/<genome_id>/metadata.json, built by
+// scripts/ncbi_metadata.py from the NCBI Datasets reports plus a "build"
+// section (annotation actually used + counts computed from genome.json).
+// Gene and feature counts come from the build; the NCBI report's own counts
+// are only a fallback for builds without that section.
 // Fields missing from the metadata are simply not shown.
 
 import { loadMetadata } from "./data.js";
@@ -52,7 +55,7 @@ function join(parts, sep = " · ") {
 }
 
 function render(box, meta) {
-  const { assembly = {}, stats = {}, annotation = {}, checkm = {} } = meta;
+  const { assembly = {}, stats = {}, annotation = {}, checkm = {}, build = null } = meta;
 
   const badges = [assembly.refseq_category, assembly.level]
     .filter(Boolean)
@@ -66,14 +69,40 @@ function render(box, meta) {
       : null,
   ]);
 
-  const genes =
-    annotation.genes_total != null
+  const counts = build?.counts;
+  const genes = counts
+    ? `${formatInt(counts.genes_total)} (` +
+      [
+        `${formatInt(counts.genes_protein_coding)} protein-coding`,
+        `${formatInt(counts.genes_rna)} RNA`,
+        counts.pseudogenes ? `${formatInt(counts.pseudogenes)} pseudogenes` : null,
+      ]
+        .filter(Boolean)
+        .join(", ") +
+      ")"
+    : annotation.genes_total != null
       ? `${formatInt(annotation.genes_total)}` +
         (annotation.genes_protein_coding != null
           ? ` (${formatInt(annotation.genes_protein_coding)} protein-coding` +
             (annotation.genes_non_coding != null ? `, ${formatInt(annotation.genes_non_coding)} non-coding)` : ")")
           : "")
       : null;
+
+  const features = counts
+    ? `${formatInt(counts.features_total)} · ${formatInt(counts.features_with_gene_symbol)} with a gene symbol`
+    : null;
+  const featuresTitle = counts
+    ? Object.entries(counts.features_by_type)
+        .map(([type, n]) => `${type}: ${formatInt(n)}`)
+        .join("\n")
+    : null;
+
+  // Annotation actually used by the build (e.g. a reannotation), else the NCBI one.
+  const annotationText = build?.label
+    ? join([build.label, join([build.tool, build.version], " "), build.date], " · ") +
+      (build.based_on ? ` (based on ${build.based_on})` : "")
+    : join([annotation.provider, annotation.release_date]);
+  const annotationTitle = build?.provenance ? `Provenance: ${build.provenance}` : annotation.name ?? null;
 
   const checkmText =
     checkm.completeness != null
@@ -87,8 +116,9 @@ function render(box, meta) {
     item("Size", stats.total_length != null ? formatLength(stats.total_length) : null,
          stats.total_length != null ? `${formatInt(stats.total_length)} bp` : null),
     item("GC", stats.gc_percent != null ? formatPercent(stats.gc_percent) : null),
-    item("Genes", genes, null, true),
-    item("Annotation", join([annotation.provider, annotation.release_date])),
+    item("Genes", genes, counts ? "Counted from the KpMap build" : "From the NCBI assembly report", true),
+    item("Features", features, featuresTitle, true),
+    item("Annotation", annotationText, annotationTitle, true),
     item("Released", assembly.release_date),
     item("BioProject", assembly.bioproject),
     item("BioSample", assembly.biosample),

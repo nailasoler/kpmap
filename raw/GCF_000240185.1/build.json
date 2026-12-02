@@ -1,0 +1,12 @@
+{
+  "annotation_file": "genomic.reannotated.gbff",
+  "reference_file": "genomic.gbff",
+  "annotation": {
+    "label": "Reannotated",
+    "tool": "NCBI PGAP",
+    "version": "2025-05-06.build7983",
+    "date": "2026-12-01",
+    "based_on": "NCBI RefSeq 2020-06-02",
+    "provenance": "raw/GCF_000240185.1/ANNOTATION.md"
+  }
+}

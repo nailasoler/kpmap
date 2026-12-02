@@ -33,7 +33,7 @@ Users should be able to:
 
 **In scope:**
 
-- A single genome: the RefSeq reference genome of *K. pneumoniae* subsp. *pneumoniae* HS11286, assembly **GCF_000240185.1** (ASM24018v2), downloaded from NCBI Datasets.
+- A single genome: the RefSeq reference genome of *K. pneumoniae* subsp. *pneumoniae* HS11286, assembly **GCF_000240185.1** (ASM24018v2), downloaded from NCBI Datasets, shown with Naila's PGAP reannotation (2025-05-06.build7983), which adds gene symbols (see `raw/GCF_000240185.1/ANNOTATION.md`).
 - Layout with a fixed left sidebar and a main area.
 - **Genome view** as the home page and the only active feature.
 - Genes drawn as blocks over genomic coordinates, split by strand.
@@ -82,9 +82,9 @@ Users should be able to:
 ### 3.3 Genome info box
 
 - Fixed box at the top of the Genome view, above the toolbar and the map. Always shown (not collapsible) and independent of the selected gene. It scrolls with the page (not sticky), so it does not take vertical space from the map.
-- Content comes from `data/<accession>/metadata.json` (section 6); fields missing there are not shown, never guessed.
+- Content comes from `data/<accession>/metadata.json` (section 6); fields missing there are not shown, never guessed. Assembly facts come from the NCBI reports; **gene and feature counts and the annotation label come from the build** (`build` section), so they always describe the annotation actually drawn. The NCBI report's gene counts are used only when a build has no `build` section.
 - Header: organism name (taxon in italics, rank words such as `subsp.` upright, strain in bold), badges for RefSeq category and assembly level, and an **NCBI ↗** link to the assembly page (a plain link: the site makes no external requests).
-- Grid of key/value pairs: assembly accession and name, paired GenBank accession, total size, GC%, gene counts (total, protein-coding, non-coding), annotation provider and date, assembly release date, BioProject, BioSample, CheckM completeness/contamination, submitter.
+- Grid of key/value pairs: assembly accession and name, paired GenBank accession, total size, GC%, genes (total, protein-coding, RNA, pseudogenes), features (total, how many with a gene symbol; per-type counts on hover), annotation (label · tool version · date, "based on …"; e.g. *Reannotated · NCBI PGAP 2025-05-06.build7983 · 2026-12-01 (based on NCBI RefSeq 2020-06-02)*), assembly release date, BioProject, BioSample, CheckM completeness/contamination, submitter.
 - Replicon row: one chip per replicon (name, length, GC%), chromosome highlighted. Later these chips can double as the replicon selector.
 - If `metadata.json` cannot be loaded, the box shows a short error message and the rest of the view still works.
 
@@ -109,7 +109,9 @@ Users should be able to:
   | other | `#b5b0aa` | any other type |
 
   The last group is not pairwise-safe with the first four, so those types rely on secondary cues (legend, labels, tooltip, dashed outline). Label text is white or dark, whichever contrasts more with the fill.
-- **Labels:** `locus_tag`, centred on the visible part of the block, shown only when it fits (HS11286 has no `/gene` names; gene names appear in the tooltip and details panel).
+- **Feature names (everywhere):** the gene symbol (`/gene`) when present, else `locus_tag`, else the feature `id` (`featureName()` in `assets/js/format.js`). Used by map labels, hover titles, the tooltip and search results.
+- **Labels:** the feature name, centred on the visible part of the block, shown only when it fits.
+- **Legend:** the "other" entry lists the types it covers (e.g. `other (regulatory)`).
 - **Ruler:** ticks on base centres, labels in bp, kb or Mb with just enough decimals for the zoom level; edge labels stay inside the map.
 - **Wide zoom:** above 200 bp per pixel (median gene under ~4 px), genes are drawn as one merged path per strand, row and colour (no arrowheads, labels or per-gene hover). The whole chromosome then redraws within a frame. Zoom in for per-gene detail.
 - **Rendering:** SVG with D3; only features overlapping the window (plus 25% on each side) are drawn, redrawn in `requestAnimationFrame`. Canvas was not needed (see decision log).
@@ -119,7 +121,7 @@ Users should be able to:
   - mouse wheel (zooms around the pointer) / + and − buttons (×2 around the centre) = zoom; **Whole replicon** button;
   - keyboard on the focused map: ←/→ pan 20% of the window, + / − zoom, 0 whole replicon;
   - zoom is clamped to the replicon and to a minimum window of 100 bp; a readout shows the visible window (`1–20,000 (20.0 kb)`);
-  - search box for `gene`, `locus_tag` or `product`;
+  - search box for `gene`, `locus_tag` or `product` (v0.4): matches on the gene symbol rank first, then `locus_tag`, then `product`; results show the gene symbol with the `locus_tag` beside it (or the `locus_tag` alone);
   - "go to" box for a coordinate (`1200000` or `1.2Mb`).
 - **Replicon selector:** chromosome and plasmids, when the GBFF has more than one record.
 
@@ -127,7 +129,8 @@ Users should be able to:
 
 Shows everything available in the GBFF for the feature:
 
-- type, `locus_tag`, `gene`, `product`;
+- heading: the feature name (gene symbol, else `locus_tag`), with the `locus_tag` beside it when a symbol is shown;
+- type (and "pseudogene"), `locus_tag`, `gene`, `product`;
 - replicon, **start**, **end**, **strand** (+/−), length in bp (and in aa for CDS);
 - all other qualifiers present (`old_locus_tag`, `protein_id`, `EC_number`, `db_xref`, `note`, `inference`, `GO_*`, etc.), except `translation` (too long for a tooltip).
 
@@ -178,13 +181,18 @@ kpmap/
 │   └── <accession>/      # processed data loaded by the site (section 6)
 ├── raw/
 │   └── <accession>/      # one folder per genome, named by NCBI assembly accession
-│       ├── genomic.gbff                # annotation + sequence (NCBI Datasets)
-│       ├── assembly_data_report.jsonl  # assembly metadata (NCBI Datasets)
-│       └── sequence_report.jsonl       # one line per replicon (NCBI Datasets)
+│       ├── genomic.gbff                # NCBI original: annotation + sequence (never edited)
+│       ├── assembly_data_report.jsonl  # NCBI original: assembly metadata
+│       ├── sequence_report.jsonl       # NCBI original: one line per replicon
+│       ├── genomic.<variant>.gbff      # derived annotation, e.g. genomic.reannotated.gbff (never edited)
+│       ├── ANNOTATION.md               # provenance of every derived annotation
+│       └── build.json                  # which annotation the build uses (optional)
 ├── scripts/
 │   ├── gbff_to_json.py   # GBFF -> data/<accession>/genome.json + .seq
-│   ├── ncbi_metadata.py  # jsonl reports -> data/<accession>/metadata.json
-│   └── validate_data.py  # checks a data build against the GBFF
+│   ├── ncbi_metadata.py  # jsonl reports (+ build counts) -> data/<accession>/metadata.json
+│   ├── validate_data.py  # checks a data build against the GBFF it came from
+│   ├── build_genome.py   # runs the three steps above for one accession, per build.json
+│   └── compare_builds.py # differences between two builds (counts, tags, coordinates, translations)
 ├── notes/
 │   └── PROJECT.md        # this file
 ├── environment.yml
@@ -196,14 +204,28 @@ kpmap/
 
 ## 6. Data model
 
-**Raw input convention:** each genome lives in `raw/<accession>/`, where `<accession>` is the NCBI assembly accession (e.g. `GCF_000240185.1`), with the files exactly as downloaded from NCBI Datasets: `genomic.gbff`, `assembly_data_report.jsonl` and `sequence_report.jsonl`. Files in `raw/` are never modified. The accession is also the **genome id**, so `raw/<accession>/` maps to `data/<accession>/`.
+**Raw input convention:**
+
+- Each genome lives in `raw/<accession>/`, where `<accession>` is the NCBI assembly accession (e.g. `GCF_000240185.1`). The accession is also the **genome id**, so `raw/<accession>/` maps to `data/<accession>/`.
+- **Originals are untouched:** `genomic.gbff`, `assembly_data_report.jsonl` and `sequence_report.jsonl` stay exactly as downloaded from NCBI Datasets.
+- **Derived annotations get their own file** next to the original, `genomic.<variant>.gbff` (e.g. `genomic.reannotated.gbff`), and are never edited either. A new run means a new file, or replacing the file together with an updated `ANNOTATION.md`.
+- **`ANNOTATION.md`** records, for every derived annotation: tool, version, date, who ran it, run details, known artifacts and what changed compared with the original (from `scripts/compare_builds.py`).
+- **`build.json`** (optional) says which annotation the build uses. Without it the build uses `genomic.gbff`. With a derived annotation it also names the original as `reference_file` and carries the provenance shown in the info box:
+
+  ```json
+  { "annotation_file": "genomic.reannotated.gbff", "reference_file": "genomic.gbff",
+    "annotation": { "label": "Reannotated", "tool": "NCBI PGAP", "version": "2025-05-06.build7983",
+                    "date": "2026-12-01", "based_on": "NCBI RefSeq 2020-06-02",
+                    "provenance": "raw/GCF_000240185.1/ANNOTATION.md" } }
+  ```
+
+- With a `reference_file`, the build takes replicon names, types, topology, descriptions, organism and strain from the original (PGAP output marks every record linear, drops `/plasmid` and strain) and **stops if any sequence differs**.
 
 Build and check one genome (from the repository root, in the `kpmap` conda environment):
 
 ```bash
-python scripts/gbff_to_json.py raw/GCF_000240185.1/genomic.gbff --id GCF_000240185.1
-python scripts/ncbi_metadata.py raw/GCF_000240185.1
-python scripts/validate_data.py raw/GCF_000240185.1/genomic.gbff data/GCF_000240185.1
+python scripts/build_genome.py GCF_000240185.1        # gbff_to_json + ncbi_metadata + validate_data
+python scripts/compare_builds.py <old>/genome.json data/GCF_000240185.1/genome.json   # after an annotation change
 ```
 
 Output:
@@ -215,14 +237,22 @@ data/<accession>/
 └── <replicon_id>.seq     # each replicon's sequence, plain uppercase text, no line breaks
 ```
 
-`genome.json` (real excerpt, compact in the actual file):
+`genome.json` (excerpt, compact in the actual file; the feature below is from the earlier RefSeq build, kept to show the shape):
 
 ```json
 {
   "id": "GCF_000240185.1",
   "organism": "Klebsiella pneumoniae subsp. pneumoniae HS11286",
   "strain": "HS11286",
-  "source_file": "raw/GCF_000240185.1/genomic.gbff",
+  "source_file": "raw/GCF_000240185.1/genomic.reannotated.gbff",
+  "annotation": {
+    "label": "Reannotated", "tool": "NCBI PGAP", "version": "2025-05-06.build7983", "date": "2026-12-01",
+    "based_on": "NCBI RefSeq 2020-06-02", "provenance": "raw/GCF_000240185.1/ANNOTATION.md",
+    "source_file": "raw/GCF_000240185.1/genomic.reannotated.gbff", "reference_file": "raw/GCF_000240185.1/genomic.gbff",
+    "counts": { "features_total": 5710, "features_by_type": { "CDS": 5569, "...": 0 }, "genes_total": 5694,
+                "genes_protein_coding": 5384, "genes_rna": 125, "pseudogenes": 185,
+                "features_with_gene_symbol": 2455, "genes_with_gene_symbol": 2454 }
+  },
   "replicons": [
     { "id": "NC_016845.1", "name": "chromosome", "type": "chromosome",
       "length": 5333942, "topology": "circular", "seq_file": "NC_016845.1.seq",
@@ -257,7 +287,9 @@ Conventions:
 - Sequences may contain IUPAC ambiguity codes (HS11286 has one `N` in the chromosome), so the browser's reverse complement must handle them.
 - A gene's nucleotide sequence is extracted from the `.seq` file in the browser (using `parts` and reverse complement), so sequence data is not duplicated in the JSON.
 
-`metadata.json` (built by `scripts/ncbi_metadata.py`, indented, ~2 KB) holds only values present in the NCBI reports: `accession`, `paired_accession`, `organism`, `strain`, `tax_id`, `assembly` (name, level, status, RefSeq category, release date, submitter, BioProject, BioSample), `stats` (total length, GC%, replicon/contig counts, N50), `annotation` (provider, release date, gene counts), `checkm`, `ani_best_match`, `replicons` (RefSeq id matching `genome.json`, name, type, GenBank accession, length, GC%), `ncbi_url` and `source_files`.
+Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRNA, ncRNA, misc_RNA) + unpaired `gene` features; protein-coding = non-pseudo CDS; RNA = non-pseudo RNA features; pseudogenes = pseudo genes of any type. For the PGAP build these equal PGAP's own summary (5,694 = 5,384 + 125 + 185).
+
+`metadata.json` (built by `scripts/ncbi_metadata.py`, indented, ~3 KB) holds a `build` section (a copy of `genome.json` `annotation`, plus `genome_file`) and otherwise only values present in the NCBI reports: `accession`, `paired_accession`, `organism`, `strain`, `tax_id`, `assembly` (name, level, status, RefSeq category, release date, submitter, BioProject, BioSample), `stats` (total length, GC%, replicon/contig counts, N50), `annotation` (provider, release date, gene counts), `checkm`, `ani_best_match`, `replicons` (RefSeq id matching `genome.json`, name, type, GenBank accession, length, GC%), `ncbi_url` and `source_files`.
 
 ---
 
@@ -275,8 +307,8 @@ Conventions:
 - **Data validation:** after every data build run `scripts/validate_data.py` (exit code 0 = pass). It checks that:
   - feature counts per type match the GBFF;
   - a few + strand and − strand genes have coordinates and sequences matching NCBI;
-  - the translation (if generated) matches `/translation`;
-  - every feature is inside its replicon, ids are unique, and `metadata.json` agrees with `genome.json`.
+  - every translation matches `/translation` (honouring `/transl_except`, e.g. selenocysteine; partial CDS are checked without start/stop rules);
+  - every feature is inside its replicon, ids are unique, and `metadata.json` (replicons, build counts) agrees with `genome.json`.
 
 ---
 
@@ -308,9 +340,11 @@ Conventions:
 ## 10. Open questions
 
 - [x] Which genome/strain goes into v1? → *K. pneumoniae* subsp. *pneumoniae* HS11286, RefSeq reference genome **GCF_000240185.1** (ASM24018v2): 1 chromosome (5,333,942 bp) + 6 plasmids (pKPHS1–6), 5,682,322 bp in total. Closed 2026-11-30.
-- [ ] Is the annotation from NCBI (PGAP) or our own (Bakta/Prokka)? Current data: the RefSeq annotation shipped with GCF_000240185.1 ("Annotation submitted by NCBI RefSeq", 2020-06-02; locus tags `KPHS_*`). It has no `/gene` names, so labels fall back to `locus_tag`.
+- [x] Is the annotation from NCBI (PGAP) or our own? → Our own: Naila's PGAP 2025-05-06.build7983 reannotation of GCF_000240185.1 (2026-12-01), with gene symbols; the RefSeq file stays as reference. Closed 2026-12-02.
+- [ ] The reannotation uses PGAP's temporary locus tags (`pgaptmp_*`), unrelated to RefSeq `KPHS_*`. Rerun with a permanent prefix, add a cross-reference to the RefSeq tags, or keep them?
+- [ ] pKPHS2's replication initiation gene crosses the origin and is split into two partial CDS because PGAP treated the plasmid as linear. Fix upstream (circular topology in the PGAP input) or accept?
 - [ ] License (suggestion: MIT).
-- [ ] Color palette for feature types: **proposed in v0.3** (table in 3.4, including tmRNA and misc_feature); waiting for Naila's approval.
+- [ ] Color palette for feature types: **proposed in v0.3** (table in 3.4, including tmRNA and misc_feature); waiting for Naila's approval. The reannotation adds `ncRNA` (11, green), pseudogenes (185, grey dashed) and `regulatory` riboswitches (9, drawn as "other").
 - [ ] What will Feature 2 and Feature 3 be?
 
 ---
@@ -331,3 +365,8 @@ Conventions:
 | 2026-11-30 | v0.3: map coordinate space: base *i* occupies [*i*−1, *i*], so a feature spans [start−1, end]; pan/zoom via `d3.zoom`, clamped to the replicon and a 100 bp minimum window. |
 | 2026-11-30 | v0.3: SVG kept (no Canvas). Measured in headless Chromium (wheel step until the second animation frame, whose floor is ≈ 33 ms): whole chromosome with 5,404 individual blocks ≈ 65 ms; with merged paths above 200 bp/px ≈ 33 ms, i.e. the redraw fits in one frame. |
 | 2026-11-30 | v0.3: misc_feature drawn in a thin, faint lane next to the axis instead of being stacked with genes; labels use `locus_tag`. |
+| 2026-12-02 | Raw convention: NCBI originals in `raw/<accession>/` are never modified; derived annotations live in their own file (`genomic.<variant>.gbff`) with provenance in `ANNOTATION.md`, and `build.json` selects the annotation the build uses. |
+| 2026-12-02 | GCF_000240185.1 is built from `genomic.reannotated.gbff` (PGAP 2025-05-06.build7983, run by Naila, 2026-12-01). Replicon names, topology, organism and strain come from `genomic.gbff`; the build stops if sequences differ (all 7 identical). |
+| 2026-12-02 | Info box gene/feature counts and annotation label come from the build (`metadata.json` `build`), not from the NCBI assembly report. |
+| 2026-12-02 | Feature names: gene symbol, else `locus_tag`, else id, for labels, hover titles, tooltip and search (reverts the v0.3 locus_tag-only labels now that symbols exist). |
+| 2026-12-02 | New scripts `build_genome.py` (one-command build per `build.json`) and `compare_builds.py`; `validate_data.py` now handles `/transl_except` and partial CDS. |

@@ -23,3 +23,11 @@ export function formatPercent(value) {
 export function capitalize(text) {
   return text ? text[0].toUpperCase() + text.slice(1) : text;
 }
+
+/**
+ * Display name of a feature: gene symbol (/gene), else locus_tag, else id.
+ * Used for map labels and hover titles (and by search results in v0.4).
+ */
+export function featureName(feature) {
+  return feature.gene || feature.locus_tag || feature.id;
+}
