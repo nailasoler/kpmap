@@ -38,9 +38,16 @@ export function prepareReplicon(genome, repliconId) {
 
   const maxLength = (list) => list.reduce((m, f) => Math.max(m, f.end - f.start + 1), 0);
 
+  // Sequence view: every feature of the replicon (both strands, genes and lane
+  // features) packed into one set of rows, once, so rows do not jump while panning.
+  const seq = packRows(all);
+
   return {
     replicon,
     features: all,
+    seqRows: seq.rows,
+    seqRowCount: seq.count,
+    maxFeatureLength: maxLength(all),
     genes,
     lane,
     rows: new Map([...plus.rows, ...minus.rows]),

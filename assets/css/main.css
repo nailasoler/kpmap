@@ -1026,3 +1026,95 @@ a.sidebar-link:focus-visible {
 .seq-note.is-error {
   color: #b42318;
 }
+
+/* ---------- Sequence view ---------- */
+
+.seq-frame {
+  stroke: var(--color-border);
+}
+
+.seq-hint {
+  font-size: 12px;
+  fill: var(--color-text-muted);
+}
+
+.seq-strand {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--color-text-muted);
+  text-anchor: middle;
+}
+
+.seq-letter {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.seq-aa {
+  font-weight: 700;
+}
+
+.seq-feature {
+  cursor: pointer;
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.seq-codon {
+  stroke: none;
+}
+
+.seq-label {
+  font-size: 10px;
+  fill: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.seq-selected {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.ruler-bases {
+  stroke: #8c959f;
+  stroke-width: 1;
+}
+
+.map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.map-actions-status {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.base-key {
+  display: inline-flex;
+  gap: 10px;
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.base-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.base-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}

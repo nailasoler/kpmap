@@ -39,6 +39,21 @@ export function drawRuler(g, x, width, length) {
 
   // Keep edge labels inside the plot instead of clipping them.
   const EDGE = 24;
+  // Close zoom (>= 8 px per base): a small tick on every base.
+  const pxPerBase = width / (b - a);
+  const from = Math.max(1, Math.floor(a) + 1);
+  const to = Math.min(length, Math.ceil(b));
+  const baseTicks = pxPerBase >= 8 ? [null] : [];
+  g.selectAll("path.ruler-bases")
+    .data(baseTicks)
+    .join("path")
+    .attr("class", "ruler-bases")
+    .attr("d", () => {
+      let d = "";
+      for (let p = from; p <= to; p++) d += `M${x(p - 0.5).toFixed(2)},${RULER_HEIGHT - 3}V${RULER_HEIGHT}`;
+      return d;
+    });
+
   tick.attr("transform", (v) => `translate(${x(v - 0.5)},0)`);
   tick
     .select("text")

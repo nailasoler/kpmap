@@ -1,5 +1,6 @@
 // Linear map of one replicon of one dataset: minimap, ruler, gene blocks,
-// axis lane, selection outline, position marker and hover tooltip. Rebuilt when the dataset or the
+// axis lane, sequence view (when zoomed in), selection outline, position
+// marker and hover tooltip. Rebuilt when the dataset or the
 // replicon changes; pan/zoom state lives in the viewport (scale.js).
 
 import d3 from "./d3.js";
@@ -9,6 +10,7 @@ import { drawRuler } from "./ruler.js";
 import { drawGenes, drawLane, geometry, rowBox } from "./features.js";
 import { createMinimap } from "./minimap.js";
 import { createTooltip } from "./tooltip.js";
+import { createSequenceView } from "./sequence-view.js";
 
 const MARGIN_LEFT = 28; // room for the strand labels
 const MARGIN_RIGHT = 12;
@@ -24,6 +26,7 @@ let clipCounter = 0;
  * @param {number|null} [options.marker] - 1-based position to mark
  * @param {(win: {start, end, span}) => void} options.onViewChange
  * @param {(feature: object|null) => void} options.onSelect - null when empty map space is clicked
+ * @param {() => Promise<string>} options.loadSequence - the replicon sequence (loaded when first needed)
  */
 export function createMap(mapEl, prepared, options) {
   const { replicon } = prepared;
@@ -54,7 +57,13 @@ export function createMap(mapEl, prepared, options) {
   const axis = clipped.append("line").attr("class", "axis").attr("y1", geo.axisY).attr("y2", geo.axisY);
   const laneLayer = clipped.append("g").attr("class", "lane");
   const geneLayer = clipped.append("g").attr("class", "genes");
+  const seqLayer = clipped.append("g").attr("class", "sequence");
   const overlay = clipped.append("g").attr("class", "overlay");
+  const seqMargin = svg.append("g").attr("transform", `translate(${MARGIN_LEFT / 2},0)`);
+  const seqView = createSequenceView(seqLayer, seqMargin, prepared);
+  let sequence = null;
+  let sequenceRequested = false;
+  let totalHeight = geo.height;
   const markerLine = overlay.append("line").attr("class", "position-marker").attr("y1", 0).attr("y2", geo.height);
   const selectionBox = overlay.append("rect").attr("class", "selection-box").attr("rx", 3);
 
@@ -72,8 +81,10 @@ export function createMap(mapEl, prepared, options) {
   // Click on a gene (or lane feature) selects it; a click on empty space clears
   // the selection. Drags do not count as clicks (zoom.clickDistance).
   const featureAt = (target) => {
-    const el = target.closest?.("g.feature, rect.lane-feature");
-    return el ? d3.select(el).datum() : null;
+    const el = target.closest?.("g.feature, rect.lane-feature, rect.seq-feature");
+    if (!el) return null;
+    const datum = d3.select(el).datum();
+    return datum?.f ?? datum; // sequence rows bind {f: feature, ...}
   };
   plot.on("click", (event) => {
     const feature = featureAt(event.target);
@@ -107,6 +118,30 @@ export function createMap(mapEl, prepared, options) {
     axis.attr("x1", Math.max(0, x(0))).attr("x2", Math.min(width, x(replicon.length)));
     drawLane(laneLayer, visibleFeatures(prepared.lane, from, to, prepared.maxLaneLength), x, geo, width);
     drawGenes(geneLayer, visibleFeatures(prepared.genes, from, to, prepared.maxGeneLength), x, geo, prepared.rows, width);
+
+    // Sequence view below the gene lanes; the SVG grows or shrinks with its mode.
+    const seq = seqView.draw(x, width, geo.height, { sequence, selectedId });
+    if (seq.mode !== "hidden" && !sequence && !sequenceRequested) {
+      sequenceRequested = true;
+      options
+        .loadSequence()
+        .then((text) => {
+          sequence = text;
+          schedule();
+        })
+        .catch((err) => {
+          console.error(err);
+          sequenceRequested = false;
+        });
+    }
+    const height = geo.height + seq.height;
+    if (height !== totalHeight) {
+      totalHeight = height;
+      svg.attr("height", height);
+      clipRect.attr("height", height);
+      hitArea.attr("height", height);
+      markerLine.attr("y2", height);
+    }
 
     // Selection outline (works at every zoom level, including merged blocks).
     const sel = selectedId ? byId.get(selectedId) : null;

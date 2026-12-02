@@ -3,7 +3,11 @@
 // sequences). State lives in the URL hash:
 //   #dataset=<accession>/<annotation>&replicon=<id>&start=<n>&end=<n>&feature=<id>
 
-import { loadCatalog, loadGenome } from "./data.js";
+import { loadCatalog, loadGenome, loadSequence } from "./data.js";
+import { downloadText, toFasta } from "./sequence.js";
+import { formatInt, repliconLabel } from "./format.js";
+import { formatSpan } from "./scale.js";
+import { BASE_COLORS } from "./sequence-view.js";
 import { renderDatasetSelector } from "./dataset-selector.js";
 import { renderInfoBox } from "./info-box.js";
 import { prepareReplicon } from "./layout.js";
@@ -53,7 +57,14 @@ export function renderGenomeView(main, { params }) {
       <div class="map" id="map" tabindex="0" aria-label="Genome map. Drag or use the arrow keys to move, scroll or press + and − to zoom. Click a gene to select it.">
         <p class="map-status">Loading…</p>
       </div>
-      <p class="map-hint">Drag to move · scroll or +/− to zoom · ←/→ keys to pan · 0 for the whole replicon · click a gene for details, empty space or Esc to clear · drag the overview to pan</p>
+      <div class="map-actions">
+        <button type="button" class="tool-button is-text" id="download-replicon" disabled>Download replicon FASTA</button>
+        <span class="map-actions-status" id="download-status" aria-live="polite"></span>
+        <span class="base-key" aria-label="Base colours in the sequence view">${Object.entries(BASE_COLORS)
+          .map(([b, c]) => `<span class="base-key-item"><span class="base-swatch" style="background:${c}"></span>${b}</span>`)
+          .join("")}</span>
+      </div>
+      <p class="map-hint">Zoom in for the sequence view · drag to move · scroll or +/− to zoom · ←/→ keys to pan · 0 for the whole replicon · click a gene for details, empty space or Esc to clear · drag the overview to pan</p>
     </div>
 
     <section class="details" id="details" aria-label="Selected feature"></section>
@@ -70,6 +81,8 @@ export function renderGenomeView(main, { params }) {
     legend: $("#legend"),
     map: $("#map"),
     details: $("#details"),
+    download: $("#download-replicon"),
+    downloadStatus: $("#download-status"),
   };
 
   const state = {
@@ -227,7 +240,12 @@ export function renderGenomeView(main, { params }) {
         syncUrl();
       },
       onSelect: (feature) => select(feature),
+      loadSequence: () => loadSequence(state.dataset, p.replicon.seq_file),
     });
+    ui.download.disabled = false;
+    ui.download.textContent = `Download replicon FASTA (${repliconLabel(p.replicon)}, ${formatSpan(length)})`;
+    ui.download.title = `${p.replicon.id}.fna: the whole ${p.replicon.type} sequence, 60 characters per line`;
+    ui.downloadStatus.textContent = "";
     state.nav = createNavigation(ui.nav, ui.readout, ui.map, state.map, state.genome.replicons, (id) => {
       showReplicon(id, null);
       syncUrl(true);
@@ -280,6 +298,27 @@ export function renderGenomeView(main, { params }) {
   function renderDetails(feature) {
     renderPanel(ui.details, feature, { genome: state.genome, dataset: state.dataset, onClear: () => select(null) });
   }
+
+  // ---- Replicon FASTA ----------------------------------------------------
+  ui.download.addEventListener("click", async () => {
+    const replicon = state.genome?.replicons.find((r) => r.id === state.repliconId);
+    if (!replicon) return;
+    const dataset = state.dataset;
+    ui.download.disabled = true;
+    ui.downloadStatus.textContent = "Preparing…";
+    try {
+      const seq = await loadSequence(dataset, replicon.seq_file);
+      // Header: accession, name and length.
+      const header = `>${replicon.id} ${replicon.name} ${replicon.length} bp`;
+      downloadText(`${replicon.id}.fna`, toFasta(header, seq));
+      ui.downloadStatus.textContent = `${replicon.id}.fna · ${formatInt(seq.length)} bp`;
+    } catch (err) {
+      console.error(err);
+      ui.downloadStatus.textContent = "The sequence could not be loaded.";
+    } finally {
+      ui.download.disabled = false;
+    }
+  });
 
   // Esc clears the selection (unless typing in a field; the search box handles its own Esc).
   const onKey = (event) => {

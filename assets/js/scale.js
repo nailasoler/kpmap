@@ -8,7 +8,9 @@
 import d3 from "./d3.js";
 import { formatInt } from "./format.js";
 
-export const MIN_WINDOW_BP = 100;
+// 40 bp: at 1024 px window width the plot is ~720 px, i.e. ~18 px per base,
+// enough for readable letters in the sequence view.
+export const MIN_WINDOW_BP = 40;
 
 /**
  * Attach zoom/pan to `target` (an SVG <g> with a background rect).
