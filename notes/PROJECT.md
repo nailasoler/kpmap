@@ -33,7 +33,9 @@ Users should be able to:
 
 **In scope:**
 
-- One assembly so far: the RefSeq reference genome of *K. pneumoniae* subsp. *pneumoniae* HS11286, **GCF_000240185.1** (ASM24018v2), from NCBI Datasets, with **two annotations**: the NCBI RefSeq annotation (2020-06-02, default) and Naila's PGAP reannotation (2025-05-06.build7983, with gene symbols; see `raw/GCF_000240185.1/ANNOTATION.md`).
+- Two assemblies, three datasets:
+  - *K. pneumoniae* subsp. *pneumoniae* HS11286, **GCF_000240185.1** (ASM24018v2, complete genome, RefSeq reference genome) with **two annotations**: the NCBI RefSeq annotation (2020-06-02, **site default**) and Naila's PGAP reannotation (2025-05-06.build7983, with gene symbols; see `raw/GCF_000240185.1/ANNOTATION.md`);
+  - *K. pneumoniae* ATCC 10031, **GCF_051400875.1** (ASM5140087v1, **draft**: 60 unplaced scaffolds) with its NCBI RefSeq annotation (NCBI PGAP 6.10, 2025-07-19).
 - **Datasets:** a dataset is one assembly + one annotation. A genome/annotation selector switches between them; more assemblies are added by data only (a new `raw/<accession>/` with `build.json`, then the build), with no code changes.
 - Search across all replicons of a dataset (genes, identifiers, products, qualifiers, coordinates).
 - Layout with a fixed left sidebar and a main area.
@@ -63,14 +65,14 @@ Users should be able to:
 │              ├────────────────────────────────────────────────────────┤
 │              │  Genome view [Replicon ▾] [−][+][Whole replicon] [search…] 1–20,000 │
 │              ├────────────────────────────────────────────────────────┤
-│ ▸ Genome view│  Legend · (minimap: not built yet)                       │
+│ ▸ Genome view│  Legend · minimap (whole replicon, window rectangle)     │
 │   Feature 2  │  Coordinate ruler (bp / kb / Mb)                         │
 │   Feature 3  │  + strand   ▭▭▶  ▭▭▭▶   ▭▶      ▭▭▭▭▶                    │
 │              │  ─────────────── axis ───────────────────────────────── │
 │              │  − strand      ◀▭▭▭    ◀▭▭      ◀▭▭▭▭                     │
 │              │  [ extra tracks, later ]                                 │
 │              ├────────────────────────────────────────────────────────┤
-│              │  Selected gene (summary now; full details panel in v0.5) │
+│              │  Details panel: summary, qualifiers, nt/aa sequences     │
 └──────────────┴────────────────────────────────────────────────────────┘
 ```
 
@@ -92,7 +94,9 @@ Keys: `view` (sidebar feature; omitted for the Genome view), `dataset`, `replico
 - Shows the **selected dataset**. Content comes from `data/<accession>/metadata.json` (section 6); fields missing there are not shown, never guessed. Assembly facts come from the NCBI reports; **gene and feature counts, the annotation label and the cross-reference summary come from the selected annotation's entry** in `annotations`, so they always describe the annotation actually drawn. The NCBI report's gene counts are used only when that entry is missing.
 - Header: organism name (taxon in italics, rank words such as `subsp.` upright, strain in bold), badges for RefSeq category and assembly level, and an **NCBI ↗** link to the assembly page (a plain link: the site makes no external requests).
 - Grid of key/value pairs: assembly accession and name, paired GenBank accession, total size, GC%, genes (total, protein-coding, RNA, pseudogenes), features (total, how many with a gene symbol; per-type counts on hover), annotation (label · tool version · date, "based on …"; e.g. *PGAP reannotation · NCBI PGAP 2025-05-06.build7983 · 2026-12-01 (based on NCBI RefSeq 2020-06-02)*, or *NCBI RefSeq · 2020-06-02*), cross-ref (when the annotation has one: *5,440 of 5,694 genes linked to refseq (4,857 identical coordinates, 583 same stop codon)*), assembly release date, BioProject, BioSample, CheckM completeness/contamination, submitter.
-- Replicon row: one chip per replicon (name, length, GC%), chromosome highlighted. Later these chips can double as the replicon selector.
+- Header: when the NCBI organism name does not contain the strain (e.g. *Klebsiella pneumoniae* + ATCC 10031), the strain is appended in bold.
+- Draft assemblies (level other than *Complete Genome*) get a **Pieces** line: scaffolds · contigs · contig N50.
+- Replicon row: one chip per replicon (display name, length, GC%), chromosome highlighted. With more than 12 replicons (draft assemblies) the chips are collapsed under *Replicons (N) · largest …, smallest … · show all*.
 - If `metadata.json` cannot be loaded, the box shows a short error message and the rest of the view still works.
 
 ### 3.4 Genome / annotation selector
@@ -106,7 +110,7 @@ Keys: `view` (sidebar feature; omitted for the Genome view), `dataset`, `replico
 
 - **Start view:** the dataset's first chromosome (HS11286: `NC_016845.1`), bases 1–20,000, unless the URL says otherwise.
 - **Gene blocks (DNAPlotter style):** pentagons whose point shows the strand: the + strand sits above the axis with arrowheads pointing right, the − strand below with arrowheads pointing left. Blocks narrower than 4 px are plain rectangles. Overlapping features on a strand are stacked into rows (greedy packing; HS11286 needs at most 2 rows per strand). The map height is fixed per replicon, so it does not jump while panning.
-- **misc_feature:** not stacked with genes. Drawn as a thin (4 px), faint (45% opacity) bar in its own lane right next to the axis, on its strand's side, so it never hides or displaces genes.
+- **misc_feature and assembly_gap:** not stacked with genes. Drawn as a thin (4 px), faint (45% opacity) bar in their own lane right next to the axis, on the strand's side, so they never hide or displace genes. Assembly gaps (runs of N in draft assemblies) are red.
 - **Colours by feature type** (proposed palette, built from the dataviz reference palette and checked with its validator). A legend above the map lists the types present in the replicon.
 
   | Type | Colour | Note |
@@ -120,6 +124,7 @@ Keys: `view` (sidebar feature; omitted for the Genome view), `dataset`, `replico
   | mobile_element | `#6a4ce2` violet | not in HS11286 |
   | pseudogene | `#9a9a9a` grey, dashed outline | any type with `pseudo: true`; 186 in the PGAP annotation, none in RefSeq |
   | misc_feature | `#7d7366` at 45% opacity | thin mark in the axis lane |
+  | assembly_gap | `#cf222e` at 45% opacity | thin mark in the axis lane; 12 in ATCC 10031 |
   | other | `#b5b0aa` | any other type |
 
   The last group is not pairwise-safe with the first four, so those types rely on secondary cues (legend, labels, tooltip, dashed outline). Label text is white or dark, whichever contrasts more with the fill.
@@ -129,7 +134,10 @@ Keys: `view` (sidebar feature; omitted for the Genome view), `dataset`, `replico
 - **Ruler:** ticks on base centres, labels in bp, kb or Mb with just enough decimals for the zoom level; edge labels stay inside the map.
 - **Wide zoom:** above 200 bp per pixel (median gene under ~4 px), genes are drawn as one merged path per strand, row and colour (no arrowheads, labels or per-gene hover). The whole chromosome then redraws within a frame. Zoom in for per-gene detail.
 - **Rendering:** SVG with D3; only features overlapping the window (plus 25% on each side) are drawn, redrawn in `requestAnimationFrame`. Canvas was not needed (see decision log).
-- **Minimap** (planned for v0.4, not built yet): the whole replicon with the current window highlighted; clicking or dragging on it moves the view.
+- **Minimap** (30 px, above the ruler, aligned with the plot area): the whole current replicon; every gene/RNA is a faint 1-px tick (binned per pixel), + strand above the midline and − strand below; assembly gaps are red full-height ticks. The visible window is a blue rectangle (at least 4 px wide).
+  - click anywhere: the view is centred there (same span), and the drag continues from that point;
+  - drag the rectangle: pans (span kept, clamped to the replicon); pointer capture keeps the drag going outside the strip;
+  - updates live on pan, zoom, replicon change and dataset change (it is part of the map component and rebuilt with it).
 - **Navigation:**
   - mouse drag = pan; horizontal wheel / trackpad swipe = pan;
   - mouse wheel (zooms around the pointer) / + and − buttons (×2 around the centre) = zoom; **Whole replicon** button;
@@ -137,8 +145,9 @@ Keys: `view` (sidebar feature; omitted for the Genome view), `dataset`, `replico
   - zoom is clamped to the replicon and to a minimum window of 100 bp; a readout shows the visible window (`1–20,000 (20.0 kb)`);
   - search box next to **Whole replicon** (see *Search* below), which also replaces the planned "go to" box;
   - clicking a gene selects it (outlined; a click that moves less than 4 px is not a drag).
-- **Replicon selector:** a dropdown in the toolbar (name · id; type, length and topology as tooltip). Switching opens the replicon at bases 1–20,000.
-- **Selection:** the selected feature gets a dark outline at every zoom level (also over merged blocks) and a summary below the map (type, locus_tag, gene, product, location, length, protein_id and the RefSeq cross-reference). The full details panel is v0.5.
+- **Replicon selector:** a dropdown in the toolbar (display name · id; type, length and topology as tooltip). Switching opens the replicon at bases 1–20,000.
+- **Replicon display names:** when all replicon names of an assembly share a long prefix (draft assemblies: `DVT3089_S244_R1_001_(paired)_contig_1`), the prefix is dropped for display (`contig_1`), cut at a separator so no token is split (`labelReplicons()` in `format.js`). Display only: data keep the full names; search accepts the id, the full name or the short label (`contig_7:1000-5000`).
+- **Selection:** click a gene (or lane feature) to select it: dark outline at every zoom level (also over merged blocks), details panel below the map, `feature=` in the URL. Clicking empty map space or pressing **Esc** (outside text fields) clears it.
 
 #### Search
 
@@ -154,27 +163,30 @@ Keys: `view` (sidebar feature; omitted for the Genome view), `dataset`, `replico
 - **Enter:** jumps directly when there is exactly one exact match (tiers 1–2; features of one gene sharing a `locus_tag`, e.g. dnaX's pseudogene CDS and its Rfam element, count once) or exactly one result; otherwise it highlights the first result.
 - **Dropdown** under the box: name (symbol or `locus_tag`), the `locus_tag` beside a symbol, `replicon:start–end(strand)`, product, and which field matched, with the matched text highlighted. First 50 shown with "50 of N results"; "No matches" when empty. It opens to the right of the box, or to the left when there is more room there, and never covers the sidebar.
 - **Keyboard:** ↑/↓ move, Enter chooses, Esc closes (a second Esc clears the box). Mouse hover and click work too.
-- **Choosing a result** switches replicon if needed, zooms to the feature with padding on both sides (half the feature length, at least 150 bp), and selects it (outline + summary + `feature=` in the URL).
+- **Choosing a result** switches replicon if needed, zooms to the feature with padding on both sides (half the feature length, at least 150 bp), and selects it (outline + details panel + `feature=` in the URL).
 
 ### 3.6 Tooltip (hover)
 
-Shows everything available in the GBFF for the feature:
+Shown after a short delay (250 ms) when the pointer rests on a gene block or lane feature; moves with the pointer, flips to stay inside the viewport, `pointer-events: none` (never blocks dragging or clicks). Hidden on pointer down, wheel, drag/zoom and when leaving the map. Not available on merged blocks (wide zoom). The browser's native `<title>` tooltips were removed.
 
-- heading: the feature name (gene symbol, else `locus_tag`), with the `locus_tag` beside it when a symbol is shown;
-- type (and "pseudogene"), `locus_tag`, `gene`, `product`;
-- replicon, **start**, **end**, **strand** (+/−), length in bp (and in aa for CDS);
-- all other qualifiers present (`old_locus_tag`, `protein_id`, `EC_number`, `db_xref`, `note`, `inference`, `GO_*`, etc.), except `translation` (too long for a tooltip).
+Content (`tooltip.js`):
+
+- heading: the feature name (gene symbol, else `locus_tag`) with badges for the type and the **pseudogene** / **partial** flags;
+- `gene`, `locus_tag`, `product`, replicon (display name and id), **start**, **end**, **strand** (+/−), length in bp (and aa for CDS with a translation), parts for compound locations;
+- **RefSeq** cross-reference when present: `refseq_locus_tag` · `refseq_protein_id` (match type);
+- then every other qualifier, values joined with " · ", except `translation`. Values longer than 140 characters are truncated with "…".
 
 ### 3.7 Details panel (click)
 
-- Full table with every qualifier.
-- **Nucleotide sequence**:
-  - extracted from the replicon by coordinates, reverse-complemented for the − strand;
-  - **Copy** and **Download FASTA** buttons.
-- **Amino acid sequence** (CDS):
-  - uses the GBFF `/translation`; if missing, translates with genetic code table 11;
-  - **Copy** and **Download FASTA** buttons.
-- FASTA header: `>locus_tag gene product [replicon:start-end(strand)]`.
+Below the map for the selected feature (`details.js`).
+
+- **Header:** name, `locus_tag` beside a symbol, type / pseudogene / partial badges, **Clear selection (Esc)** button.
+- **Summary:** product, location (replicon display name, id linked to NCBI Nucleotide, start–end, strand), parts for compound locations (biological order), length (bp, aa), and the **RefSeq link** (`refseq_locus_tag` · `refseq_protein_id` with the `refseq_match` type next to them).
+- **Qualifier table:** every qualifier in file order (derived `refseq_*` qualifiers are labelled and marked as added by KpMap), multiple values on separate lines, `translation` left to the sequences.
+- **Links to NCBI** (new tab, `rel="noopener noreferrer"`; plain links, nothing is requested on load): `protein_id` and `refseq_protein_id` (RefSeq-style accessions only; PGAP's local `extdb:` ids are not linked) → NCBI Protein; `db_xref` `GeneID:` → NCBI Gene, `taxon:` → NCBI Taxonomy; `locus_tag` (not temporary `pgaptmp_*`), `refseq_locus_tag`, `old_locus_tag` → NCBI Gene search; RefSeq accessions inside `inference`/`note` (e.g. `RefSeq:WP_…`) → NCBI Protein; replicon id → NCBI Nucleotide.
+- **Nucleotide sequence** (v0.6): built in the browser from the shared `data/<accession>/<replicon>.seq` (loaded once per replicon and cached) using `parts` in biological order, each reverse-complemented on the − strand (IUPAC codes complemented, N stays N); the info line gives the length, "reverse complement (− strand)" and the number of ambiguous bases. Same rule as `validate_data.py`, which checks it against Biopython for every feature.
+- **Amino acid sequence** (CDS): the annotation's `/translation` (the build computes one with table 11 only if a non-pseudo CDS lacks it, marked `translation_note: computed`). Pseudogenes and features without a translation show the nucleotide sequence only, with a short note (e.g. *No protein sequence: pseudogene (frameshifted); the annotation has no translation.*).
+- **Copy** (Clipboard API, hidden-textarea fallback) and **Download FASTA** (Blob + object URL) for each sequence. FASTA header `>locus_tag gene product [replicon:start-end(strand)]` with the replicon id, `+`/`-`, missing parts omitted (e.g. `>pgaptmp_000263 mioC FMN-binding protein MioC [NC_016845.1:382-822(-)]`); 60 characters per line; files named after the `locus_tag` (or id): `<locus_tag>.fna` and `<locus_tag>.faa`.
 
 ---
 
@@ -210,6 +222,7 @@ kpmap/
 │       ├── genome-map.js (map of one replicon), scale.js, ruler.js, layout.js, features.js
 │       ├── palette.js, legend.js, navigation.js (replicon select, zoom, readout)
 │       ├── search.js (index + query logic, no DOM), search-box.js (search UI)
+│       ├── minimap.js, tooltip.js, details.js (details panel), sequence.js (extraction, FASTA, copy, download)
 │       └── data.js, format.js, d3.js (hands the D3 global to modules)
 ├── data/
 │   ├── catalog.json      # every dataset; generated from raw/*/build.json (section 6)
@@ -278,6 +291,8 @@ Per assembly the build:
 4. adds cross-references (below) and re-checks every one against the source annotation;
 5. writes `data/<accession>/metadata.json`;
 6. runs `validate_data.py` for every dataset. The catalog is rewritten only if all pass. A legacy flat-layout `data/<accession>/genome.json` is removed.
+
+**Replicon names and types:** assembled molecules (sequence report role `assembled-molecule`) keep the GBFF/reference logic (`/plasmid` → plasmid, else chromosome). Records the NCBI sequence report does **not** place on a molecule (draft assemblies: role `unplaced-scaffold`, all with `chrName` "chromosome", which is only their assigned location) get type `scaffold` and the report's `sequenceName` (the submitter's name, also `/submitter_seqid` in the GBFF) as name, in both `genome.json` and `metadata.json`. The build also checks that the NCBI annotation's `date` and `label` in `build.json` agree with the assembly report (`annotationInfo`) and prints a warning if not.
 
 Then `data/catalog.json` is generated from every `raw/*/build.json` whose data exist. **Adding a genome needs no code change**: a new `raw/<accession>/` with the NCBI files and `build.json`, then `build_genome.py <accession>` (or `--all`).
 
@@ -397,9 +412,9 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
 | v0.1 | Layout: fixed sidebar (Genome view active, Feature 2 and 3 disabled) and an empty main area, published on Pages |
 | v0.2 | `environment.yml` and `scripts/gbff_to_json.py`; genome data in `data/` |
 | v0.3 | Genome view: ruler, blocks by strand, colors, legend, pan and zoom |
-| v0.4 | Several annotations per assembly (datasets, catalog), genome/annotation selector, replicon selector, search incl. go-to-position, URL state. **Minimap still to do.** |
-| v0.5 | Full tooltip and details panel |
-| v0.6 | nt/aa sequences: copy and download FASTA |
+| v0.4 ✓ | Several annotations per assembly (datasets, catalog), genome/annotation selector, replicon selector, search incl. go-to-position, URL state; minimap (2026-12-04) |
+| v0.5 ✓ | Full tooltip and details panel with NCBI links (2026-12-04) |
+| v0.6 ✓ | nt/aa sequences: copy and download FASTA (2026-12-04) |
 | v1.0 | Visual polish, README with instructions and screenshots, GitHub release |
 
 ---
@@ -420,10 +435,12 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
 - [x] Which genome/strain goes into v1? → *K. pneumoniae* subsp. *pneumoniae* HS11286, RefSeq reference genome **GCF_000240185.1** (ASM24018v2): 1 chromosome (5,333,942 bp) + 6 plasmids (pKPHS1–6), 5,682,322 bp in total. Closed 2026-11-30.
 - [x] Is the annotation from NCBI (PGAP) or our own? → Our own: Naila's PGAP 2025-05-06.build7983 reannotation of GCF_000240185.1 (2026-12-01), with gene symbols; the RefSeq file stays as reference. Closed 2026-12-02.
 - [ ] The reannotation uses PGAP's temporary locus tags (`pgaptmp_*`). Since 2026-12-03 the build links 5,440 of 5,694 PGAP genes to RefSeq `KPHS_*` tags and `YP_*` protein ids (searchable). Rerun PGAP with a permanent prefix anyway?
-- [ ] Which dataset should the site open by default? Currently NCBI RefSeq (no gene symbols, so labels are `KPHS_*`); `default_annotation` in `build.json` switches it to the PGAP reannotation.
+- [x] Which dataset should the site open by default? → HS11286 · GCF_000240185.1 · NCBI RefSeq (`site_default` + `default_annotation: refseq`). Closed 2026-12-04.
+- [x] Should PGAP pseudogenes linked to a full RefSeq CDS by stop codon keep `refseq_protein_id`? → Yes; `refseq_match` records how each link was made and the details panel shows it next to the id. Closed 2026-12-04.
 - [ ] pKPHS2's replication initiation gene crosses the origin and is split into two partial CDS because PGAP treated the plasmid as linear. Fix upstream (circular topology in the PGAP input) or accept?
 - [ ] License (suggestion: MIT).
-- [ ] Color palette for feature types: **proposed in v0.3** (table in 3.5, including tmRNA and misc_feature); waiting for Naila's approval. The reannotation adds `ncRNA` (11, green), pseudogenes (185, grey dashed) and `regulatory` riboswitches (9, drawn as "other").
+- [ ] ATCC 10031 is a draft (60 unplaced scaffolds named by the submitter). Keep it, or prefer a complete ATCC 10031 assembly if one appears? Scaffold order is NCBI's, not genomic order.
+- [ ] Color palette for feature types: **proposed in v0.3** (table in 3.5, including tmRNA, misc_feature and, since v0.6, assembly_gap); waiting for Naila's approval. The reannotation adds `ncRNA` (11, green), pseudogenes (185, grey dashed) and `regulatory` riboswitches (9, drawn as "other").
 - [ ] What will Feature 2 and Feature 3 be?
 
 ---
@@ -455,3 +472,8 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
 | 2026-12-03 | Genome/annotation selector above the info box; switching annotation of the same assembly keeps replicon and window. View state in the URL hash (`dataset`, `replicon`, `start`, `end`, `feature`), written with `replaceState`. |
 | 2026-12-03 | Search (`search.js` logic, `search-box.js` UI) replaces the separate "go to" box: coordinates first, then ranked feature matches; index built once per dataset in the browser. Enter jumps on one exact gene (features sharing a `locus_tag` count once). |
 | 2026-12-03 | The map became a component (`genome-map.js`) rebuilt per dataset/replicon; click-to-select with an outline that also works over merged blocks. Minimap postponed (not part of this step). |
+| 2026-12-04 | Closed: the site keeps opening on HS11286 · NCBI RefSeq; PGAP pseudogenes keep `refseq_protein_id`, with `refseq_match` shown next to it in the details panel. |
+| 2026-12-04 | Second assembly: *K. pneumoniae* ATCC 10031, GCF_051400875.1 (draft, 60 scaffolds), one dataset `GCF_051400875.1/refseq` (NCBI RefSeq, PGAP 6.10, 2025-07-19). Added with data only (`raw/GCF_051400875.1/build.json`); existing HS11286 data stayed byte-identical. |
+| 2026-12-04 | Unplaced scaffolds take type `scaffold` and the sequence report's `sequenceName`; display names drop the long common prefix (browser only). `assembly_gap` drawn in the axis lane (red). |
+| 2026-12-04 | `validate_data.py` follows NCBI rules for partial CDS (5'-complete start codon → M; incomplete last codon padded with N when unambiguous), reading the partial ends from the GBFF; needed for 5 partial CDS in ATCC 10031. |
+| 2026-12-04 | Minimap (`minimap.js`) inside the map component; hover tooltip (`tooltip.js`) replaces native titles; details panel (`details.js`) with NCBI links (links only); sequences built in the browser from the shared `.seq` files (`sequence.js`), FASTA files `<locus_tag>.fna` / `.faa`. Click on empty map space or Esc clears the selection. |
