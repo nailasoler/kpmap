@@ -97,6 +97,7 @@ Keys: `view` (sidebar feature; omitted for the Genome view), `dataset`, `replico
 - Header: organism name (taxon in italics, rank words such as `subsp.` upright, strain in bold), badges for RefSeq category and assembly level, and an **NCBI ↗** link to the assembly page (a plain link: the site makes no external requests).
 - Grid of key/value pairs: assembly accession and name, paired GenBank accession, total size, GC%, genes (total, protein-coding, RNA, pseudogenes), features (total, how many with a gene symbol; per-type counts on hover), annotation (label · tool version · date, "based on …"; e.g. *PGAP reannotation · NCBI PGAP 2025-05-06.build7983 · 2026-12-01 (based on NCBI RefSeq 2020-06-02)*, or *NCBI RefSeq · 2020-06-02*), cross-ref (when the annotation has one: *5,440 of 5,694 genes linked to refseq (4,857 identical coordinates, 583 same stop codon)*), assembly release date, BioProject, BioSample, CheckM completeness/contamination, submitter.
 - Header: when the NCBI organism name does not contain the strain (e.g. *Klebsiella pneumoniae* + ATCC 10031), the strain is appended in bold.
+- **Strain** line when the NCBI strain field lists several names (MGH 78578: *ATCC 700721; MGH 78578*); the header then uses the name the organism ends with. **Tracks** line when the dataset has tracks (`TSS (Kim 2012) · 3,143`, DOI as tooltip).
 - Draft assemblies (level other than *Complete Genome*) get a **Pieces** line: scaffolds · contigs · contig N50.
 - Replicon row: one chip per replicon (display name, length, GC%), chromosome highlighted. With more than 12 replicons (draft assemblies) the chips are collapsed under *Replicons (N) · largest …, smallest … · show all*.
 - If `metadata.json` cannot be loaded, the box shows a short error message and the rest of the view still works.
@@ -104,6 +105,7 @@ Keys: `view` (sidebar feature; omitted for the Genome view), `dataset`, `replico
 ### 3.4 Genome / annotation selector
 
 - A dropdown **above the info box** listing every dataset in `data/catalog.json`, grouped with `<optgroup>` by organism/strain. Option text: strain · accession · annotation short label, e.g. *HS11286 · GCF_000240185.1 · NCBI RefSeq (2020)* and *HS11286 · GCF_000240185.1 · PGAP reannotation (2025)*; the annotation description is the option's tooltip.
+- The strain shown is `strain_label` from `build.json` when set (MGH 78578, whose NCBI strain field is *ATCC 700721; MGH 78578*), else the NCBI strain: *MGH 78578 · GCF_000016305.1 · NCBI RefSeq (2025)*.
 - First visit: the catalog's `default` dataset (an assembly with `"site_default": true` in its `build.json`, with its `default_annotation`).
 - Selecting a dataset reloads the info box, map, legend and search index.
 - **Same assembly, other annotation:** the current replicon and visible region are kept, so two annotations can be compared at the same place. The selection is cleared (feature ids differ between annotations). Another assembly opens on its first chromosome, bases 1–20,000.
@@ -210,6 +212,20 @@ Below the map for the selected feature (`details.js`).
 - **Amino acid sequence** (CDS): the annotation's `/translation` (the build computes one with table 11 only if a non-pseudo CDS lacks it, marked `translation_note: computed`). Pseudogenes and features without a translation show the nucleotide sequence only, with a short note (e.g. *No protein sequence: pseudogene (frameshifted); the annotation has no translation.*).
 - **Copy** (Clipboard API, hidden-textarea fallback) and **Download FASTA** (Blob + object URL) for each sequence. FASTA header `>locus_tag gene product [replicon:start-end(strand)]` with the replicon id, `+`/`-`, missing parts omitted (e.g. `>pgaptmp_000263 mioC FMN-binding protein MioC [NC_016845.1:382-822(-)]`); 60 characters per line; files named after the `locus_tag` (or id): `<locus_tag>.fna` and `<locus_tag>.faa`.
 
+### 3.8 Tracks (v0.8)
+
+Extra data drawn over an assembly, independent of its annotations (e.g. transcription start sites from a study). Data model in section 6.
+
+- **Tracks panel** above the legend (`tracks-panel.js`), only for datasets with tracks: one checkbox per track with a colour swatch, `label · count`, a **doi** link and a one-line legend of how it is drawn. Tracks with `default_on` start enabled.
+- **URL:** `tracks=kim2012_tss` (comma-separated ids) or `tracks=none`; omitted for datasets without tracks. Kept when switching annotation of the same assembly. Opening a `feature=` that is a track feature turns its track on.
+- **Lane** under the gene lanes, above the sequence view (`track-lanes.js`), one per enabled track, with its title; the map grows by the lane height. Track colours (dataviz palette, first four categorical slots): `#6a4ce2` violet, `#d6249f`, `#008a17`, `#c45f00`.
+  - **TSS:** a bent arrow at +1 pointing in the transcription direction, + strand above the lane's midline, − below; arrow **height ∝ log(score)** (5–17 px; the score is the study's read count, e.g. *average reads over replicates*); a faint bar (30%) over the promoter region (−50..−1 for Kim 2012). Hover shows the tooltip, click selects (thicker outline, `feature=` in the URL).
+  - Above 200 bp/px (wide zoom) the lane shows one tick per TSS (no hover).
+- **Sequence view:** each visible TSS of an enabled track is marked on its strand's genome row: the +1 base outlined in the track colour (thicker when selected), the region as a 3 px bar just outside the row (above + / below −).
+- **Tooltip:** `TSS 189 (+)` and the track badge, then replicon, score, region, current gene link (`primary → thrL (KPN_RS28480), 5′UTR 1 nt`), reported gene vs current, sequence check, and every reported column as in the table.
+- **Details panel:** *TSS at N (strand)*, track badge, **leaderless** badge when it applies; study citation with DOI, method/condition, location (NCBI link), score, region, current gene with a **Show gene** button, *Inside* / *Antisense to*, *Reported gene vs current* (`KPN_00005 5,354–5,710 (reported) · same stop, different start · current KPN_RS00025 5,332–5,710`), reported 5′UTR check, sequence check, +1 base; the full **As reported** table; the rules of the derived fields; the region + TSS sequence (51 nt for Kim 2012, read on the TSS strand) with **Copy** and **Download FASTA** (`>kim2012_tss-00002 TSS thrL TSS (Kim 2012) [NC_009648.1:139-189(+)]`, file `<id>.fna`).
+- **Search:** track features are found by their reported text columns (gene name, `Gene ID` such as `KPN_00001`, product) and by position (`180`, `NC_009648.1:180`); listed after the genes with a *TSS (Kim 2012)* tag and `replicon:position(strand)`. Up to 20 shown. Choosing one switches replicon, turns its track on if needed and opens an 81 bp window (−60..+20 on its strand) so the letters are readable.
+
 ---
 
 ## 4. Tech stack
@@ -246,6 +262,7 @@ kpmap/
 │       ├── search.js (index + query logic, no DOM), search-box.js (search UI)
 │       ├── minimap.js, tooltip.js, details.js (details panel), sequence.js (extraction, FASTA, copy, download)
 │       ├── sequence-view.js (base-level rows under the map)
+│       ├── track-lanes.js (track lanes in the map), tracks-panel.js (track checkboxes)
 │       └── data.js, format.js, d3.js (hands the D3 global to modules)
 ├── data/
 │   ├── catalog.json      # every dataset; generated from raw/*/build.json (section 6)
@@ -257,13 +274,18 @@ kpmap/
 │       ├── sequence_report.jsonl       # NCBI original: one line per replicon
 │       ├── genomic.<variant>.gbff      # derived annotation, e.g. genomic.reannotated.gbff (never edited)
 │       ├── ANNOTATION.md               # provenance of every derived annotation
-│       └── build.json                  # the assembly's annotations (datasets) and defaults
+│       ├── build.json                  # the assembly's annotations (datasets) and defaults
+│       ├── tracks.json                 # optional: extra tracks (studies, files, columns)
+│       ├── TRACKS.md                   # provenance and checks of every track
+│       └── tracks/                     # track source files as downloaded (never edited)
 ├── scripts/
 │   ├── build_genome.py   # the build: all annotations of an assembly + validation + data/catalog.json
 │   ├── gbff_to_json.py   # one GBFF -> genome dict (+ .seq files)
 │   ├── crossref.py       # cross-reference between two annotations of an assembly
 │   ├── ncbi_metadata.py  # jsonl reports + annotation summaries -> data/<accession>/metadata.json
 │   ├── validate_data.py  # checks one dataset against the GBFF it came from
+│   ├── build_tracks.py   # raw/<acc>/tracks.json -> data/<acc>/tracks/<track_id>.json (run by build_genome.py)
+│   ├── validate_tracks.py # checks a built track against its raw table and the genome sequence
 │   └── compare_builds.py # differences between two builds (counts, tags, coordinates, translations)
 ├── notes/
 │   └── PROJECT.md        # this file
@@ -388,6 +410,14 @@ Paths are relative to `data/`. The site reads only the catalog to know what exis
 
 `seq_file` is relative to `data/<accession>/` (shared by all annotations).
 
+**Tracks** (v0.8): data from studies drawn over an assembly (TSSs now; promoters, terminators, regions later). They belong to the assembly, not to an annotation, and are built and validated together with it.
+
+- **Raw:** the study's files stay untouched in `raw/<accession>/tracks/` (MGH 78578: `tracks/pgen.1002867.s007.xlsx`), described in `raw/<accession>/tracks.json` and referenced from `build.json` (`"tracks": "tracks.json"`); provenance and check results in `raw/<accession>/TRACKS.md`.
+- **`tracks.json`:** `studies` (`id`, `short`, `citation`, `doi`, `method`, `condition`, `reuse`) and `tracks`, each with `id`, `study`, `label`, `type` (`tss`), `default_on`, `file`, `format` (`xlsx`/`csv`/`tsv`), `sheet`, `header_row`, `expected_rows`, `coordinates` (`1-based`), `columns` (which table columns hold `replicon`, `position`, `strand`, `score`, `name`, `sequence`), `score_label`, `strand_values`, `replicon_map` (table name → replicon id), `sequence_check` (offsets of the table sequence, e.g. −50..0), `region` (offsets + label) and `reported_gene` (columns of the reported gene id, start, end, UTR).
+- **Output:** `data/<accession>/tracks/<track_id>.json` (compact): `id`, `label`, `type`, `study` (the study block), `source_file`, `sheet`, `header`, `score_label`, `region`, `columns`, `reported_gene`, `annotations`, `derived_rules` (text of every derivation rule), `counts`, `count` and `features`. Each feature: `id` (`<track_id>-00001`, table order), `replicon`, `strand`, `position`, `start`, `end`, `score`, `name`, **`reported`** (every column of the row, exactly as in the table, original header as key) and **`derived`** (KpMap-computed: `region`, `plus1_base`, `sequence_check`, `reported_utr_rule`, `leaderless_reported`, and `links.<annotation_id>` with `class`/`classes`, `gene`, `utr_length`, `leaderless`, `internal_to`, `antisense_to`, `reported_gene_vs_annotation`, `reported_gene_match`). Links to genes are made **by coordinates only**, never by name or old locus tag.
+- `metadata.json` and the catalog entry get `tracks`: `[{id, label, type, count, study, short, doi, default_on, path}]` (path relative to `data/`); the catalog entry also gets `strain_label` when set. Datasets without tracks are unchanged.
+- **Build:** `build_genome.py` runs `build_tracks.py` after the genomes and `validate_tracks.py` with the other validations; a track that cannot be mapped (unknown replicon, position outside the replicon) stops the build, and any failed check keeps the catalog unchanged.
+
 **Cross-references** (`crossref` in `build.json`, `scripts/crossref.py`): a gene-like feature (CDS or RNA) of the annotation is linked to the source annotation when, on the same replicon and strand, its location is identical (all parts, same type) or, for CDS, it ends at the same stop codon. The source's `locus_tag` and `protein_id` go into three **KpMap-derived qualifiers** `<prefix>_locus_tag`, `<prefix>_protein_id` and `<prefix>_match` (`identical coordinates` or `same strand and stop codon`). They are lists like GBFF qualifiers, so they show up and are searchable; they are listed in `annotation.crossref.qualifiers` so the UI can tell them from GBFF qualifiers. Unmatched features get nothing. HS11286, PGAP → RefSeq: 5,440 of 5,694 genes linked. The RefSeq protein ids are `YP_*` (the RefSeq GBFF has no `WP_*` ids).
 
 Conventions:
@@ -425,6 +455,7 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
   - every translation matches `/translation` (honouring `/transl_except`, e.g. selenocysteine; partial CDS are checked without start/stop rules);
   - every feature is inside its replicon, ids are unique, and `metadata.json` (replicons, this annotation's counts) agrees with `genome.json`;
   - the build re-checks every cross-reference against the source annotation.
+- **Track validation:** `scripts/validate_tracks.py <accession> <track_id>` (also run by the build) checks row counts (built / raw / expected), that every reported value equals the raw cell, bounds and strands, the table sequence against the genome, +1 base composition (warning if A+G < 50%), the reported-UTR rule, class counts and unique ids.
 
 ---
 
@@ -439,13 +470,14 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
 | v0.5 ✓ | Full tooltip and details panel with NCBI links (2026-12-02) |
 | v0.6 ✓ | nt/aa sequences: copy and download FASTA (2026-12-02) |
 | v0.7 ✓ | Sequence view under the gene lanes (genome ±, feature and protein rows; letters / bars / hint by zoom), replicon FASTA download, 40 bp minimum window (2026-12-02) |
+| v0.8 ✓ | Third assembly MGH 78578 (GCF_000016305.1); generic track data model (`tracks.json`, `build_tracks.py`, `validate_tracks.py`); Kim 2012 TSS track (3,143 TSSs) with tracks panel, lane, sequence-view marks, tooltip, details and search (2026-12-09) |
 | v1.0 | Visual polish, README with instructions and screenshots, GitHub release |
 
 ---
 
 ## 9. Roadmap after v1
 
-- **Extra tracks with checkboxes:** promoters (GFF), terminators, regulatory sites, GC content/GC skew, mobile elements, resistance and virulence genes.
+- **Extra tracks with checkboxes** (the track model exists since v0.8): the other MGH 78578 files of Kim 2012 and later studies (promoters, terminators, transcriptome), regulatory sites, GC content/GC skew, mobile elements, resistance and virulence genes.
 - **More *K. pneumoniae* genomes** in the genome selector (data only: `raw/<accession>/` + `build.json`).
 - **User GBFF upload**, parsed in the browser (JavaScript parser), no server.
 - **Downloadable version** that runs locally.
@@ -466,6 +498,10 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
 - [ ] ATCC 10031 is a draft (60 unplaced scaffolds named by the submitter). Keep it, or prefer a complete ATCC 10031 assembly if one appears? Scaffold order is NCBI's, not genomic order.
 - [ ] Color palette for feature types: **proposed in v0.3** (table in 3.5, including tmRNA, misc_feature and, since v0.6, assembly_gap); waiting for Naila's approval. The reannotation adds `ncRNA` (11, green), pseudogenes (185, grey dashed) and `regulatory` riboswitches (9, drawn as "other").
 - [ ] What will Feature 2 and Feature 3 be?
+- [ ] TSS classes use fixed windows (primary: gene 5′ end 0–300 bp downstream; antisense: within 100 bp). Keep, or use the study's own rules when the other Kim 2012 files are added?
+- [ ] Kim 2012 TSS track: which other supporting files (promoter motifs, transcription units, RNA-seq) come next, and should the *E. coli* sheet ever be shown (it needs an *E. coli* assembly)?
+- [ ] `tracks/pgen.1002867.s007.xlsx` sits directly in `raw/GCF_000016305.1/tracks/` (the convention allows `tracks/<study>/`). Move it into `tracks/kim2012/` when more files of the study arrive? (Moving needs `tracks.json` updated in the same commit.)
+- [ ] Exact CC BY version of the Kim 2012 supporting information: to be read from the article page.
 
 ---
 
@@ -503,3 +539,7 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
 | 2026-12-02 | Minimap (`minimap.js`) inside the map component; hover tooltip (`tooltip.js`) replaces native titles; details panel (`details.js`) with NCBI links (links only); sequences built in the browser from the shared `.seq` files (`sequence.js`), FASTA files `<locus_tag>.fna` / `.faa`. Click on empty map space or Esc clears the selection. |
 | 2026-12-02 | Sequence view (`sequence-view.js`) drawn in the map's SVG under the gene lanes, so it shares pan/zoom and click/hover handling; modes by px per base: letters ≥ 8, bars 2–8, hidden < 2. Feature rows packed once per replicon (no jumping); base palette A/C/G/T/N validated all-pairs. |
 | 2026-12-02 | Minimum window lowered from 100 to 40 bp so letters are readable at 1024 px. Replicon FASTA download (`>accession name length bp`, 60 per line) under the map. |
+| 2026-12-09 | Third assembly: *K. pneumoniae* MGH 78578, GCF_000016305.1 (complete: chromosome + pKPN3–7), one dataset `GCF_000016305.1/refseq` (NCBI RefSeq 2025-03-23, PGAP 6.9). Added with data only; the other datasets stayed byte-identical and the site default is unchanged. `strain_label` in `build.json` because the NCBI strain field is *ATCC 700721; MGH 78578*. |
+| 2026-12-09 | Track data model: raw study files untouched under `raw/<acc>/tracks/`, described by `tracks.json`; built to `data/<acc>/tracks/<track_id>.json`, listed in `metadata.json` and the catalog. Reported columns are kept verbatim (`reported`); everything KpMap computes is under `derived`. Tracks belong to the assembly; gene links are stored per annotation and made by coordinates only. |
+| 2026-12-09 | Kim 2012 Table S1, sheet *K. pneumoniae TSS*: 3,143 TSSs, all 51-nt sequences equal to the genome (1-based positions, strands as given). One feature per row; several TSSs per gene are kept. The 8 sRNA rows whose 5′UTR is an absolute value are flagged, not changed. |
+| 2026-12-09 | TSS drawing: bent arrow at +1 (height ∝ log score), faint −50..−1 bar, ticks at wide zoom; +1 base and region marked in the sequence view; `tracks=` in the URL; search covers reported text columns and positions. |
