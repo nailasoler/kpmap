@@ -1118,3 +1118,137 @@ a.sidebar-link:focus-visible {
   height: 10px;
   border-radius: 2px;
 }
+
+/* ---------- Tracks (v0.8) ---------- */
+
+.tracks-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.tracks-panel[hidden] {
+  display: none;
+}
+
+.tracks-title {
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.track-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.track-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.track-swatch {
+  width: 14px;
+  height: 10px;
+  background: var(--swatch);
+  border-radius: 2px;
+}
+
+.track-legend {
+  color: var(--color-text-muted);
+}
+
+.track-title {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--color-text-muted);
+}
+
+.track-mid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.track-mark {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.track-region {
+  opacity: 0.3;
+}
+
+.track-ticks {
+  fill: none;
+  stroke-width: 1;
+}
+
+.track-hit {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.track-feature:hover .track-mark {
+  stroke-width: 2.4;
+}
+
+.track-feature.is-selected .track-mark {
+  stroke-width: 2.8;
+}
+
+.track-feature.is-selected .track-region {
+  opacity: 0.6;
+}
+
+.seq-mark-region {
+  opacity: 0.55;
+}
+
+.seq-mark-tss {
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.seq-mark-tss.is-selected {
+  stroke-width: 2.5;
+}
+
+.tip-badge.is-track {
+  color: #4a33b0;
+  background: #f1edfd;
+  border-color: #c9bdf5;
+}
+
+.search-item.is-track .search-name {
+  font-weight: 500;
+}
+
+.search-track {
+  padding: 0 6px;
+  font-size: 11px;
+  color: #4a33b0;
+  background: #f1edfd;
+  border-radius: 999px;
+}
+
+.details-goto {
+  margin-left: 8px;
+}
+
+.rules-note {
+  margin: 8px 0;
+  font-size: 12px;
+}

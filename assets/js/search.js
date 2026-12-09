@@ -237,3 +237,73 @@ export function paddedWindow(feature, repliconLength, minWindow = 100) {
   }
   return [start, end];
 }
+
+// ---------------------------------------------------------------------------
+// Track features (e.g. TSS): searched separately and listed after genes, so a
+// gene query still jumps to the gene. Matching is on the reported name and
+// identifier columns (e.g. Table S1 "Gene name", "Gene ID") and the product;
+// exact matches rank first, then substrings (>= 2 characters).
+
+/** @param {{meta: object, features: object[]}[]} tracks */
+export function buildTrackIndex(tracks) {
+  const entries = [];
+  for (const { meta, features } of tracks) {
+    const keys = meta.search_columns ?? null;
+    for (const f of features) {
+      const texts = [];
+      for (const [col, value] of Object.entries(f.reported ?? {})) {
+        if (value === null || value === "" || typeof value === "number") continue;
+        if (keys && !keys.includes(col)) continue;
+        if (/sequence/i.test(col) || col === "Chromosome" || col === "Strand") continue;
+        texts.push([col, String(value).toLowerCase(), String(value)]);
+      }
+      entries.push({ feature: f, texts });
+    }
+  }
+  const byPosition = new Map(); // "replicon:position" -> features
+  for (const { features } of tracks) {
+    for (const f of features) {
+      if (f.position == null) continue;
+      const k = `${f.replicon}:${f.position}`;
+      if (!byPosition.has(k)) byPosition.set(k, []);
+      byPosition.get(k).push(f);
+    }
+  }
+  return { entries, byPosition, tracks };
+}
+
+export function searchTracks(index, query, limit = 20) {
+  const q = query.trim().toLowerCase();
+  if (!index || !q) return { total: 0, exactCount: 0, results: [] };
+  const hits = [];
+  for (const e of index.entries) {
+    let best = null;
+    for (const [field, lower, original] of e.texts) {
+      if (lower === q) {
+        best = { tier: 0, field, value: original, index: 0, length: original.length };
+        break;
+      }
+      if (!best && q.length >= MIN_PARTIAL) {
+        const i = lower.indexOf(q);
+        if (i >= 0) best = { tier: 1, field, value: original, index: i, length: q.length };
+      }
+    }
+    if (best) hits.push({ feature: e.feature, ...best });
+  }
+  hits.sort((a, b) => a.tier - b.tier || (a.feature.replicon < b.feature.replicon ? -1 : a.feature.replicon > b.feature.replicon ? 1 : a.feature.start - b.feature.start));
+  return { total: hits.length, exactCount: hits.filter((h) => h.tier === 0).length, results: hits.slice(0, limit) };
+}
+
+/** Track features at a searched position or inside a searched range (max `limit`). */
+export function tracksAtCoordinates(index, { replicon, start, end, kind }, limit = 20) {
+  if (!index) return [];
+  if (kind === "position") return (index.byPosition.get(`${replicon.id}:${start}`) ?? []).slice(0, limit);
+  const out = [];
+  for (const { features } of index.tracks) {
+    for (const f of features) {
+      if (f.replicon === replicon.id && f.start <= end && f.end >= start) out.push(f);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}

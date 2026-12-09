@@ -3,7 +3,7 @@
 // `view` selects the sidebar feature (omitted for the Genome view, the default).
 // Updates use history.replaceState, so panning does not flood the history.
 
-const ORDER = ["view", "dataset", "replicon", "start", "end", "feature"];
+const ORDER = ["view", "dataset", "replicon", "start", "end", "tracks", "feature"];
 
 // Keep "/" and ":" readable in dataset ids and coordinates.
 const encode = (v) => encodeURIComponent(v).replace(/%2F/gi, "/").replace(/%3A/gi, ":");

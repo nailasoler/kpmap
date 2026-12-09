@@ -49,6 +49,17 @@ export function loadGenome(dataset) {
   });
 }
 
+/** A built track (data/<accession>/tracks/<id>.json); features get a `track` back-reference. */
+export function loadTrack(trackMeta) {
+  return cached(`track:${trackMeta.path}`, async () => {
+    const track = await fetchOk(dataUrl(trackMeta.path));
+    const info = { ...trackMeta, study: track.study, score_label: track.score_label, region: track.region, derived_rules: track.derived_rules, header: track.header, reported_gene: track.reported_gene };
+    for (const f of track.features) Object.defineProperty(f, "track", { value: info, enumerable: false });
+    track.features.sort((a, b) => (a.replicon < b.replicon ? -1 : a.replicon > b.replicon ? 1 : a.start - b.start));
+    return track;
+  });
+}
+
 /** Plain uppercase sequence of one replicon (shared by the assembly's annotations). */
 export function loadSequence(dataset, seqFile) {
   const path = `${dataset.paths.sequences.replace(/\/?$/, "/")}${seqFile}`;

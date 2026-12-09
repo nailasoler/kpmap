@@ -1,13 +1,18 @@
 // Genome/annotation selector: every dataset of data/catalog.json, grouped by
 // organism/strain (<optgroup>). Option text: "HS11286 · GCF_000240185.1 · NCBI RefSeq (2020)".
 
+// strain_label (build.json) is a display name for NCBI strain fields that list
+// several names, e.g. "ATCC 700721; MGH 78578" -> "MGH 78578".
+const strainOf = (d) => d.strain_label || d.strain;
+
 function groupLabel(d) {
   const organism = d.organism || d.accession;
-  return d.strain && !organism.endsWith(d.strain) ? `${organism} ${d.strain}` : organism;
+  const strain = strainOf(d);
+  return strain && !organism.endsWith(strain) ? `${organism} ${strain}` : organism;
 }
 
 export function datasetLabel(d) {
-  return [d.strain || d.organism || d.accession, d.accession, d.annotation.short_label || d.annotation.label || d.annotation.id]
+  return [strainOf(d) || d.organism || d.accession, d.accession, d.annotation.short_label || d.annotation.label || d.annotation.id]
     .filter(Boolean)
     .join(" · ");
 }

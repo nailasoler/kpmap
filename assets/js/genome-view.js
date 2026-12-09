@@ -1,9 +1,11 @@
 // Genome view: dataset selector, info box, toolbar (replicon, zoom, search),
 // legend, minimap + linear map, hover tooltip and details panel (annotation and
 // sequences). State lives in the URL hash:
-//   #dataset=<accession>/<annotation>&replicon=<id>&start=<n>&end=<n>&feature=<id>
+//   #dataset=<accession>/<annotation>&replicon=<id>&start=<n>&end=<n>&tracks=<ids|none>&feature=<id>
 
-import { loadCatalog, loadGenome, loadSequence } from "./data.js";
+import { loadCatalog, loadGenome, loadSequence, loadTrack } from "./data.js";
+import { renderTracksPanel } from "./tracks-panel.js";
+import { TRACK_COLORS } from "./track-lanes.js";
 import { downloadText, toFasta } from "./sequence.js";
 import { formatInt, repliconLabel } from "./format.js";
 import { formatSpan } from "./scale.js";
@@ -15,7 +17,7 @@ import { createMap } from "./genome-map.js";
 import { renderLegend } from "./legend.js";
 import { createNavigation } from "./navigation.js";
 import { createSearchBox } from "./search-box.js";
-import { buildIndex, paddedWindow } from "./search.js";
+import { buildIndex, buildTrackIndex, paddedWindow } from "./search.js";
 import { renderDetails as renderPanel } from "./details.js";
 import { intParam, writeHash } from "./url-state.js";
 
@@ -53,6 +55,7 @@ export function renderGenomeView(main, { params }) {
     </header>
 
     <div class="viewer" id="viewer">
+      <div class="tracks-panel" id="tracks-panel" hidden></div>
       <ul class="legend" id="legend" aria-label="Feature types"></ul>
       <div class="map" id="map" tabindex="0" aria-label="Genome map. Drag or use the arrow keys to move, scroll or press + and − to zoom. Click a gene to select it.">
         <p class="map-status">Loading…</p>
@@ -79,6 +82,7 @@ export function renderGenomeView(main, { params }) {
     nav: $("#nav-controls"),
     readout: $("#window-readout"),
     legend: $("#legend"),
+    tracks: $("#tracks-panel"),
     map: $("#map"),
     details: $("#details"),
     download: $("#download-replicon"),
@@ -97,11 +101,15 @@ export function renderGenomeView(main, { params }) {
     window: null,
     selectedId: null,
     loadToken: 0,
+    tracks: [], // [{meta, features, color, maxScore}] of the current dataset
+    enabledTracks: new Set(),
+    trackById: new Map(),
+    trackIndex: null,
   };
   const indexCache = new Map(); // dataset id -> search index (built once per dataset)
 
   const search = createSearchBox($("#search-slot"), {
-    getContext: () => ({ index: state.index, genome: state.genome, repliconId: state.repliconId }),
+    getContext: () => ({ index: state.index, trackIndex: state.trackIndex, genome: state.genome, repliconId: state.repliconId }),
     onFeature: (feature) => showFeature(feature),
     onCoordinates: (target) => showCoordinates(target),
   });
@@ -117,6 +125,7 @@ export function renderGenomeView(main, { params }) {
         replicon: state.repliconId,
         start: state.window?.start,
         end: state.window?.end,
+        tracks: state.tracks.length ? [...state.enabledTracks].join(",") || "none" : null,
         feature: state.selectedId,
       });
     };
@@ -147,6 +156,7 @@ export function renderGenomeView(main, { params }) {
       start: intParam(initial.start),
       end: intParam(initial.end),
       selectedId: initial.feature || null,
+      tracks: initial.tracks,
     });
   }
 
@@ -157,7 +167,9 @@ export function renderGenomeView(main, { params }) {
     // Same assembly: keep replicon and visible region, so annotations can be compared in place.
     const sameAssembly = state.dataset && dataset.accession === state.dataset.accession;
     const keep =
-      sameAssembly && state.window ? { repliconId: state.repliconId, start: state.window.start, end: state.window.end } : {};
+      sameAssembly && state.window
+        ? { repliconId: state.repliconId, start: state.window.start, end: state.window.end, tracks: [...state.enabledTracks].join(",") || "none" }
+        : {};
     loadDataset(dataset, keep);
   }
 
@@ -166,6 +178,9 @@ export function renderGenomeView(main, { params }) {
     state.dataset = dataset;
     state.genome = null;
     state.index = null;
+    state.trackIndex = null;
+    state.tracks = [];
+    state.trackById = new Map();
     state.prepared = new Map();
     ui.select.value = dataset.id;
     ui.info.dataset.dataset = dataset.id;
@@ -178,8 +193,9 @@ export function renderGenomeView(main, { params }) {
     search.refresh();
 
     let genome;
+    let loadedTracks;
     try {
-      genome = await loadGenome(dataset);
+      [genome, loadedTracks] = await Promise.all([loadGenome(dataset), Promise.all((dataset.tracks ?? []).map(loadTrack))]);
     } catch (err) {
       console.error(err);
       if (token === state.loadToken) ui.map.innerHTML = `<p class="map-status is-error">The genome map could not be loaded.</p>`;
@@ -188,16 +204,19 @@ export function renderGenomeView(main, { params }) {
     if (token !== state.loadToken || !view.isConnected) return; // superseded
 
     state.genome = genome;
+    setupTracks(loadedTracks, wanted.tracks);
+    const selected = wanted.selectedId ? findFeature(wanted.selectedId) : null;
+    // No replicon in the URL: open the selected feature's replicon.
     const replicon =
-      genome.replicons.find((r) => r.id === wanted.repliconId) ||
+      genome.replicons.find((r) => r.id === (wanted.repliconId || selected?.replicon)) ||
       genome.replicons.find((r) => r.type === "chromosome") ||
       genome.replicons[0];
     if (wanted.repliconId && replicon.id !== wanted.repliconId) notice(`Replicon “${wanted.repliconId}” is not in this dataset.`);
 
-    const selected = wanted.selectedId ? genome.features.find((f) => f.id === wanted.selectedId) : null;
+    if (selected?.track && !state.enabledTracks.has(selected.track.id)) enableTrack(selected.track.id);
     const onReplicon = selected && selected.replicon === replicon.id ? selected : null;
     let win = clampWindow(wanted.start, wanted.end, replicon.length);
-    if (!win && onReplicon) win = paddedWindow(onReplicon, replicon.length);
+    if (!win && onReplicon) win = windowFor(onReplicon, replicon.length);
     showReplicon(replicon.id, win, onReplicon ? onReplicon.id : null);
     syncUrl(true);
 
@@ -206,8 +225,66 @@ export function renderGenomeView(main, { params }) {
       if (token !== state.loadToken) return;
       if (!indexCache.has(dataset.id)) indexCache.set(dataset.id, buildIndex(genome));
       state.index = indexCache.get(dataset.id);
+      state.trackIndex = state.tracks.length ? buildTrackIndex(state.tracks) : null;
       search.refresh();
     }, 0);
+  }
+
+  // ---- Tracks -------------------------------------------------------------
+  function setupTracks(loaded, wantedParam) {
+    state.tracks = loaded.map((t, i) => {
+      const meta = t.features[0]?.track ?? { ...(state.dataset.tracks?.[i] ?? {}) };
+      meta.color = TRACK_COLORS[i % TRACK_COLORS.length];
+      const maxScore = t.features.reduce((m, f) => Math.max(m, f.score ?? 0), 0);
+      return { meta, features: t.features, color: meta.color, maxScore };
+    });
+    state.trackById = new Map(state.tracks.flatMap((t) => t.features.map((f) => [f.id, f])));
+    const ids = new Set(state.tracks.map((t) => t.meta.id));
+    if (wantedParam === "none") state.enabledTracks = new Set();
+    else if (wantedParam) state.enabledTracks = new Set(wantedParam.split(",").filter((id) => ids.has(id)));
+    else state.enabledTracks = new Set(state.tracks.filter((t) => t.meta.default_on).map((t) => t.meta.id));
+    renderTracksPanel(ui.tracks, state.tracks, state.enabledTracks, (id, on) => toggleTrack(id, on));
+  }
+
+  function enableTrack(id) {
+    state.enabledTracks.add(id);
+    renderTracksPanel(ui.tracks, state.tracks, state.enabledTracks, (tid, on) => toggleTrack(tid, on));
+  }
+
+  function toggleTrack(id, on) {
+    if (on) state.enabledTracks.add(id);
+    else state.enabledTracks.delete(id);
+    let selected = state.selectedId;
+    const sel = selected ? findFeature(selected) : null;
+    if (sel?.track && !state.enabledTracks.has(sel.track.id)) selected = null;
+    showReplicon(state.repliconId, state.window ? [state.window.start, state.window.end] : null, selected);
+    syncUrl(true);
+  }
+
+  /** Enabled tracks, restricted to one replicon, for the map. */
+  function tracksFor(repliconId) {
+    return state.tracks
+      .filter((t) => state.enabledTracks.has(t.meta.id))
+      .map((t) => {
+        const features = t.features.filter((f) => f.replicon === repliconId);
+        const maxLength = features.reduce((m, f) => Math.max(m, f.end - f.start + 1, f.derived?.region ? f.derived.region[1] - f.derived.region[0] + 1 : 0), 1);
+        return { meta: t.meta, features, maxLength, maxScore: t.maxScore, color: t.color };
+      });
+  }
+
+  /** A genome feature or a track feature by id. */
+  function findFeature(id) {
+    return state.trackById.get(id) ?? state.genome?.features.find((f) => f.id === id) ?? null;
+  }
+
+  /** Window for showing a feature: genes padded; a TSS as 81 bp (−60..+20) so letters show at 1024 px. */
+  function windowFor(feature, length) {
+    if (feature.track && feature.position != null) {
+      const p = feature.position;
+      const [s, e] = feature.strand === -1 ? [p - 20, p + 60] : [p - 60, p + 20];
+      return [Math.max(1, s), Math.min(length, e)];
+    }
+    return paddedWindow(feature, length);
   }
 
   function clampWindow(start, end, length) {
@@ -229,6 +306,7 @@ export function renderGenomeView(main, { params }) {
     state.repliconId = repliconId;
     state.selectedId = selectedId;
     renderLegend(ui.legend, p.features);
+    const selectedFeature = selectedId ? findFeature(selectedId) : null;
     if (state.map) state.map.destroy();
     state.map = createMap(ui.map, p, {
       window: win || [1, Math.min(INITIAL_SPAN, length)],
@@ -241,6 +319,8 @@ export function renderGenomeView(main, { params }) {
       },
       onSelect: (feature) => select(feature),
       loadSequence: () => loadSequence(state.dataset, p.replicon.seq_file),
+      tracks: tracksFor(repliconId),
+      annotationId: state.dataset.annotation.id,
     });
     ui.download.disabled = false;
     ui.download.textContent = `Download replicon FASTA (${repliconLabel(p.replicon)}, ${formatSpan(length)})`;
@@ -250,7 +330,7 @@ export function renderGenomeView(main, { params }) {
       showReplicon(id, null);
       syncUrl(true);
     });
-    renderDetails(selectedId ? p.features.find((f) => f.id === selectedId) : null);
+    renderDetails(selectedFeature && selectedFeature.replicon === repliconId ? selectedFeature : null);
   }
 
   function select(feature) {
@@ -262,8 +342,10 @@ export function renderGenomeView(main, { params }) {
 
   function showFeature(feature) {
     const replicon = state.genome.replicons.find((r) => r.id === feature.replicon);
-    const [s, e] = paddedWindow(feature, replicon.length);
-    if (feature.replicon !== state.repliconId) {
+    const [s, e] = windowFor(feature, replicon.length);
+    const needsTrack = feature.track && !state.enabledTracks.has(feature.track.id);
+    if (needsTrack) enableTrack(feature.track.id);
+    if (feature.replicon !== state.repliconId || needsTrack) {
       showReplicon(feature.replicon, [s, e], feature.id);
       syncUrl(true);
     } else {
@@ -296,7 +378,15 @@ export function renderGenomeView(main, { params }) {
 
   // ---- Details panel ----------------------------------------------------
   function renderDetails(feature) {
-    renderPanel(ui.details, feature, { genome: state.genome, dataset: state.dataset, onClear: () => select(null) });
+    renderPanel(ui.details, feature, {
+      genome: state.genome,
+      dataset: state.dataset,
+      onClear: () => select(null),
+      onSelectGene: (id) => {
+        const gene = state.genome.features.find((f) => f.id === id);
+        if (gene) showFeature(gene);
+      },
+    });
   }
 
   // ---- Replicon FASTA ----------------------------------------------------
@@ -347,17 +437,30 @@ export function renderGenomeView(main, { params }) {
             start: intParam(next.start),
             end: intParam(next.end),
             selectedId: next.feature,
+            tracks: next.tracks,
           });
         }
         return;
       }
       if (!state.genome) return;
-      const replicon = state.genome.replicons.find((r) => r.id === next.replicon);
+      let rebuild = false;
+      if (state.tracks.length && next.tracks !== undefined) {
+        const ids = new Set(state.tracks.map((t) => t.meta.id));
+        const want = next.tracks === "none" || !next.tracks ? [] : next.tracks.split(",").filter((id) => ids.has(id));
+        if ([...want].sort().join(",") !== [...state.enabledTracks].sort().join(",")) {
+          state.enabledTracks = new Set(want);
+          renderTracksPanel(ui.tracks, state.tracks, state.enabledTracks, (id, on) => toggleTrack(id, on));
+          rebuild = true;
+        }
+      }
+      const replicon = state.genome.replicons.find((r) => r.id === (next.replicon ?? state.repliconId));
       const win = replicon ? clampWindow(intParam(next.start), intParam(next.end), replicon.length) : null;
-      if (replicon && replicon.id !== state.repliconId) showReplicon(replicon.id, win, next.feature || null);
-      else if (win) state.map?.goTo(win[0], win[1]);
+      if (replicon && (rebuild || replicon.id !== state.repliconId)) {
+        const keepWin = win ?? (replicon.id === state.repliconId && state.window ? [state.window.start, state.window.end] : null);
+        showReplicon(replicon.id, keepWin, next.feature || null);
+      } else if (win) state.map?.goTo(win[0], win[1]);
       if ((next.feature || null) !== state.selectedId) {
-        select(next.feature ? state.genome.features.find((f) => f.id === next.feature) ?? null : null);
+        select(next.feature ? findFeature(next.feature) : null);
       }
     },
   };

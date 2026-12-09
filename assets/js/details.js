@@ -5,6 +5,7 @@
 
 import { loadSequence } from "./data.js";
 import { featureName, formatInt, repliconLabel } from "./format.js";
+import { trackLinkText } from "./tooltip.js";
 import {
   ambiguousCount, copyText, downloadText, fastaFileName, fastaHeader, featureSequence, toFasta, wrap,
 } from "./sequence.js";
@@ -110,13 +111,108 @@ function sequenceBlock({ title, info, seq, header, filename, kind }) {
   return block;
 }
 
+/** Details for a track feature (TSS or region): study, derived links, reported columns, region sequence. */
+/** "KPN_00005 5,354–5,710 (reported) · same stop, different start · current KPN_RS00025 5,332–5,710". */
+function reportedVsCurrent(f, link) {
+  const cols = f.track?.reported_gene ?? {};
+  const r = f.reported ?? {};
+  const id = cols.id ? r[cols.id] ?? "" : "";
+  const gs = cols.start ? r[cols.start] : null;
+  const ge = cols.end ? r[cols.end] : null;
+  const parts = [];
+  if (gs != null && ge != null) parts.push(`${id ? `${id} ` : ""}${formatInt(gs)}–${formatInt(ge)} (reported)`);
+  parts.push(link.reported_gene_vs_annotation);
+  const m = link.reported_gene_match;
+  if (m) parts.push(`current ${m.locus_tag ?? m.id}${m.gene ? ` (${m.gene})` : ""} ${formatInt(m.start)}–${formatInt(m.end)}`);
+  return parts.join(" · ");
+}
+
+function renderTrackDetails(container, f, { genome, dataset, onClear, onSelectGene }) {
+  const token = ++renderToken;
+  const replicon = genome.replicons.find((r) => r.id === f.replicon);
+  const t = f.track;
+  const d = f.derived ?? {};
+  const strand = f.strand === 1 ? "+" : f.strand === -1 ? "−" : "·";
+
+  const head = el("div", "details-head");
+  head.append(el("h2", "details-title", f.position != null ? `TSS at ${formatInt(f.position)} (${strand})` : `${formatInt(f.start)}–${formatInt(f.end)} (${strand})`));
+  head.append(el("span", "tip-badge is-track", t.label));
+  if (d.links && Object.values(d.links).some((l) => l.leaderless)) head.append(el("span", "tip-badge is-flag", "leaderless"));
+  const clear = el("button", "tool-button is-text details-clear", "Clear selection (Esc)");
+  clear.type = "button";
+  clear.addEventListener("click", onClear);
+  head.append(clear);
+
+  const dl = el("dl", "details-grid");
+  const study = document.createDocumentFragment();
+  study.append(`${t.study?.citation ?? t.short ?? t.study} `, link(`https://doi.org/${t.doi ?? t.study?.doi}`, `doi:${t.doi ?? t.study?.doi}`));
+  summaryRow(dl, "Study", study);
+  if (t.study?.method) summaryRow(dl, "Method", `${t.study.method}${t.study.condition ? ` · ${t.study.condition}` : ""}`);
+  const loc = document.createDocumentFragment();
+  loc.append(`${repliconLabel(replicon)} (`, link(`${NCBI}/nuccore/${encodeURIComponent(replicon.id)}`, replicon.id), `): ${f.position != null ? formatInt(f.position) : `${formatInt(f.start)}–${formatInt(f.end)}`} (${strand})`);
+  summaryRow(dl, "Location", loc);
+  if (f.score != null) summaryRow(dl, t.score_label ?? "Score", formatInt(f.score));
+  if (d.region) summaryRow(dl, "Region", `${formatInt(d.region[0])}–${formatInt(d.region[1])} · ${t.region?.label ?? ""}`);
+  const ann = dataset.annotation.id;
+  const linkInfo = d.links?.[ann];
+  if (linkInfo) {
+    const frag = document.createDocumentFragment();
+    frag.append(trackLinkText(linkInfo));
+    if (linkInfo.gene && onSelectGene) {
+      const go = el("button", "tool-button is-text details-goto", "Show gene");
+      go.type = "button";
+      go.addEventListener("click", () => onSelectGene(linkInfo.gene.id));
+      frag.append(" ", go);
+    }
+    summaryRow(dl, `Current gene (${dataset.annotation.label ?? ann})`, frag);
+    if (linkInfo.internal_to?.length) summaryRow(dl, "Inside", linkInfo.internal_to.join(", "));
+    if (linkInfo.antisense_to?.length) summaryRow(dl, "Antisense to", linkInfo.antisense_to.join(", "));
+    if (linkInfo.reported_gene_vs_annotation) summaryRow(dl, "Reported gene vs current", reportedVsCurrent(f, linkInfo));
+  }
+  if (d.reported_utr_rule) summaryRow(dl, "Reported 5′UTR", d.reported_utr_rule);
+  if (d.sequence_check) summaryRow(dl, "Sequence check", d.sequence_check === "match" ? "the table's sequence equals the genome" : "MISMATCH with the genome");
+  if (d.plus1_base) summaryRow(dl, "+1 base", d.plus1_base);
+
+  const table = el("table", "qual-table");
+  table.append(el("caption", null, `As reported (${t.short ?? t.label}${t.sheet ? `, ${t.sheet}` : ""})`));
+  for (const key of t.header ?? Object.keys(f.reported ?? {})) {
+    if (!key) continue;
+    const value = f.reported?.[key];
+    const tr = el("tr");
+    tr.append(el("th", null, key), el("td", null, value === null || value === undefined ? "—" : String(value)));
+    table.append(tr);
+  }
+
+  const seqs = el("div", "details-seqs");
+  container.replaceChildren(head, dl, table, el("p", "muted rules-note", `Derived by the KpMap build, by coordinates only: ${t.derived_rules?.classes ?? ""}`), seqs);
+
+  // Sequence of the region + the TSS (e.g. −50..+1), read on the TSS strand.
+  if (d.region && f.position != null) {
+    seqs.append(el("p", "muted", "Loading sequence…"));
+    loadSequence(dataset, replicon.seq_file).then((repliconSeq) => {
+      if (token !== renderToken) return;
+      const lo = Math.min(d.region[0], f.position);
+      const hi = Math.max(d.region[1], f.position);
+      const seq = featureSequence(repliconSeq, [[lo, hi]], f.strand);
+      const header = `>${f.id} TSS ${f.name ?? ""} ${t.label} [${replicon.id}:${lo}-${hi}(${f.strand === -1 ? "-" : "+"})]`.replace(/\s+/g, " ");
+      seqs.replaceChildren(sequenceBlock({
+        title: "Upstream region + TSS",
+        info: `${formatInt(seq.length)} nt · ${t.region?.label ?? "region"} and the +1 base, on the TSS strand`,
+        seq, header, filename: fastaFileName({ id: f.id }, "fna"), kind: "nt",
+      }));
+    });
+  }
+}
+
 /**
  * Render the details panel.
  * @param {HTMLElement} container
- * @param {object|null} feature
- * @param {{genome: object, dataset: object, onClear: () => void}} ctx
+ * @param {object|null} feature - a genome feature or a track feature (has .track)
+ * @param {{genome: object, dataset: object, onClear: () => void, onSelectGene?: (id: string) => void}} ctx
  */
-export function renderDetails(container, feature, { genome, dataset, onClear }) {
+export function renderDetails(container, feature, ctx) {
+  if (feature?.track) return renderTrackDetails(container, feature, ctx);
+  const { genome, dataset, onClear } = ctx;
   const token = ++renderToken;
   if (!feature) {
     container.replaceChildren(

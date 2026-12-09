@@ -91,11 +91,12 @@ export function createSequenceView(layer, marginLayer, prepared) {
     letters: layer.append("g").attr("class", "seq-letters"),
     labels: layer.append("g").attr("class", "seq-labels"),
     selection: layer.append("g").attr("class", "seq-selection"),
+    marks: layer.append("g").attr("class", "seq-marks"),
   };
   const margin = marginLayer.append("g").attr("class", "seq-margin");
 
   function clear() {
-    for (const key of ["genome", "features", "protein", "letters", "labels", "selection"]) g[key].selectAll("*").remove();
+    for (const key of ["genome", "features", "protein", "letters", "labels", "selection", "marks"]) g[key].selectAll("*").remove();
     margin.selectAll("*").remove();
   }
 
@@ -104,9 +105,10 @@ export function createSequenceView(layer, marginLayer, prepared) {
    * @param {d3.ScaleLinear} x
    * @param {number} width - plot width (px)
    * @param {number} top - y where the view starts
-   * @param {{sequence: string|null, selectedId: string|null}} state
+   * @param {{sequence: string|null, selectedId: string|null, marks?: object[]}} state
+   *   marks: TSS from enabled tracks: {position, strand, region: [start, end] | null, color, selected}
    */
-  function draw(x, width, top, { sequence, selectedId }) {
+  function draw(x, width, top, { sequence, selectedId, marks = [] }) {
     const [a, b] = x.domain();
     const pxPerBase = width / (b - a);
     const mode = sequenceMode(pxPerBase);
@@ -140,7 +142,7 @@ export function createSequenceView(layer, marginLayer, prepared) {
     // ---- Genome rows: one path per colour and strand (cheap at any zoom).
     if (!sequence) {
       g.hint.attr("display", null).attr("x", 8).attr("y", yPlus + s.genome).text("Loading sequence…");
-      for (const key of ["genome", "features", "protein", "letters", "labels", "selection"]) g[key].selectAll("*").remove();
+      for (const key of ["genome", "features", "protein", "letters", "labels", "selection", "marks"]) g[key].selectAll("*").remove();
       return { height, mode };
     }
     g.hint.attr("display", "none");
@@ -225,6 +227,34 @@ export function createSequenceView(layer, marginLayer, prepared) {
       .attr("y", (d) => d.y)
       .attr("fill", (d) => d.fill)
       .text((d) => d.ch);
+
+    // ---- TSS marks from enabled tracks, on the genome row of their strand:
+    // the region (e.g. −50..−1) as a thin bar just outside the row, the +1 base outlined.
+    const markShapes = [];
+    for (const m of marks) {
+      const plus = m.strand !== -1;
+      const rowTop = plus ? yPlus : yMinus;
+      if (m.region && m.region[1] >= from && m.region[0] <= to) {
+        const x0 = x(Math.max(m.region[0], from) - 1);
+        const x1 = x(Math.min(m.region[1], to));
+        markShapes.push({ k: `r${m.position}${m.strand}`, cls: "seq-mark-region", x: x0, w: Math.max(x1 - x0, 1), y: plus ? yPlus - 4 : yMinus + s.genome + 1, h: 3, color: m.color });
+      }
+      if (m.position >= from && m.position <= to) {
+        const [x0, x1] = cell(m.position);
+        markShapes.push({ k: `p${m.position}${m.strand}`, cls: `seq-mark-tss${m.selected ? " is-selected" : ""}`, x: x0 - 1, w: x1 - x0 + 2, y: rowTop - 0.5, h: s.genome + 1, color: m.color });
+      }
+    }
+    g.marks
+      .selectAll("rect")
+      .data(markShapes, (d) => d.k)
+      .join("rect")
+      .attr("class", (d) => d.cls)
+      .attr("x", (d) => d.x)
+      .attr("width", (d) => d.w)
+      .attr("y", (d) => d.y)
+      .attr("height", (d) => d.h)
+      .style("fill", (d) => (d.cls === "seq-mark-region" ? d.color : "none"))
+      .style("stroke", (d) => (d.cls === "seq-mark-region" ? "none" : d.color));
 
     // ---- Selected feature: outline over its parts (and protein row).
     const sel = selectedId ? feats.find((f) => f.id === selectedId) : null;

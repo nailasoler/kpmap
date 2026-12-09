@@ -27,8 +27,49 @@ function row(table, key, value, className) {
   table.append(tr);
 }
 
+/** One line describing a TSS's link to the current annotation. */
+export function trackLinkText(link) {
+  if (!link) return null;
+  const g = link.gene;
+  const name = g ? (g.gene ? `${g.gene} (${g.locus_tag})` : g.locus_tag || g.id) : null;
+  const utr = link.utr_length != null ? `, 5′UTR ${formatInt(link.utr_length)} nt${link.leaderless ? " (leaderless)" : ""}` : "";
+  return `${link.classes.join(" + ")}${name ? ` → ${name}` : ""}${utr}`;
+}
+
+/** Tooltip content for a track feature (TSS or region). */
+function trackTooltipContent(f, replicon, annotationId) {
+  const box = document.createElement("div");
+  const head = document.createElement("div");
+  head.className = "tip-head";
+  const name = document.createElement("strong");
+  const strand = f.strand === 1 ? "+" : f.strand === -1 ? "−" : "";
+  name.textContent = f.position != null ? `TSS ${formatInt(f.position)} (${strand})` : `${formatInt(f.start)}–${formatInt(f.end)} (${strand || "·"})`;
+  const badge = document.createElement("span");
+  badge.className = "tip-badge is-track";
+  badge.textContent = f.track.label;
+  head.append(name, badge);
+  box.append(head);
+  const table = document.createElement("table");
+  table.className = "tip-table";
+  const d = f.derived ?? {};
+  const link = d.links?.[annotationId] ?? Object.values(d.links ?? {})[0];
+  row(table, "replicon", replicon ? `${repliconLabel(replicon)} (${replicon.id})` : f.replicon);
+  if (f.score != null) row(table, f.track.score_label ?? "score", formatInt(f.score));
+  if (d.region) row(table, "region", `${formatInt(d.region[0])}–${formatInt(d.region[1])} (${f.track.region?.label ?? "upstream"})`);
+  row(table, "current gene", trackLinkText(link), "is-xref");
+  if (link?.reported_gene_vs_annotation) row(table, "reported gene", link.reported_gene_vs_annotation);
+  if (d.sequence_check) row(table, "sequence check", d.sequence_check === "match" ? "table sequence = genome" : "MISMATCH with genome");
+  for (const [key, value] of Object.entries(f.reported ?? {})) {
+    if (value === null || value === "") continue;
+    row(table, key, value);
+  }
+  box.append(table);
+  return box;
+}
+
 /** Tooltip content for one feature (DOM node). */
-export function tooltipContent(feature, replicon) {
+export function tooltipContent(feature, replicon, annotationId) {
+  if (feature.track) return trackTooltipContent(feature, replicon, annotationId);
   const q = feature.qualifiers ?? {};
   const box = document.createElement("div");
 
@@ -102,7 +143,7 @@ export function createTooltip() {
 
   return {
     /** Pointer over a feature: show after a short delay (or update if already shown). */
-    hover(feature, replicon, x, y) {
+    hover(feature, replicon, x, y, annotationId) {
       last = { x, y };
       if (feature.id === currentId) {
         if (!el.hidden) place();
@@ -112,7 +153,7 @@ export function createTooltip() {
       clearTimeout(timer);
       const wasVisible = !el.hidden;
       const show = () => {
-        el.replaceChildren(tooltipContent(feature, replicon));
+        el.replaceChildren(tooltipContent(feature, replicon, annotationId));
         el.hidden = false;
         place();
       };

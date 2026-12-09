@@ -3,10 +3,11 @@
 // Logic lives in search.js; this module is only the UI.
 
 import { featureName, formatInt, repliconLabel } from "./format.js";
-import { MIN_PARTIAL, parseCoordinates, searchIndex } from "./search.js";
+import { MIN_PARTIAL, parseCoordinates, searchIndex, searchTracks, tracksAtCoordinates } from "./search.js";
 
 const DEBOUNCE_MS = 150;
 const LIMIT = 50;
+const TRACK_LIMIT = 20; // track features (e.g. TSS) listed after the genes
 const SNIPPET = 70;
 let instance = 0;
 
@@ -36,15 +37,16 @@ function highlighted(value, index, length, className) {
 }
 
 function location(feature, replicons) {
-  const r = replicons.get(feature.replicon);
+  const r = replicons?.get(feature.replicon);
   const strand = feature.strand === 1 ? "+" : "−";
-  return `${r ? repliconLabel(r) : feature.replicon}:${formatInt(feature.start)}–${formatInt(feature.end)}(${strand})`;
+  const span = feature.start === feature.end ? formatInt(feature.start) : `${formatInt(feature.start)}–${formatInt(feature.end)}`;
+  return `${r ? repliconLabel(r) : feature.replicon}:${span}(${strand})`;
 }
 
 /**
  * @param {HTMLElement} container
  * @param {object} options
- * @param {() => {index: object|null, genome: object|null, repliconId: string|null}} options.getContext
+ * @param {() => {index: object|null, trackIndex?: object|null, genome: object|null, repliconId: string|null}} options.getContext
  * @param {(feature: object) => void} options.onFeature
  * @param {(target: {replicon, start, end, kind}) => void} options.onCoordinates
  */
@@ -114,15 +116,16 @@ export function createSearchBox(container, { getContext, onFeature, onCoordinate
 
   function compute() {
     const query = input.value.trim();
-    const { index, genome, repliconId } = getContext();
+    const { index, trackIndex, genome, repliconId } = getContext();
     if (!query) return { query, empty: true };
     if (!genome) return { query, message: "Loading dataset…" };
     const coords = parseCoordinates(query, genome.replicons, repliconId);
     if (coords?.error) return { query, message: coords.error };
-    if (coords) return { query, coords };
+    if (coords) return { query, coords, trackHits: tracksAtCoordinates(trackIndex, coords), replicons: index?.replicons };
     if (!index) return { query, message: "Building search index…" };
     const result = searchIndex(index, query, LIMIT);
-    return { query, result, replicons: index.replicons, short: query.length < MIN_PARTIAL };
+    const tracks = searchTracks(trackIndex, query, TRACK_LIMIT);
+    return { query, result, tracks, replicons: index.replicons, short: query.length < MIN_PARTIAL };
   }
 
   function render(state) {
@@ -152,12 +155,15 @@ export function createSearchBox(container, { getContext, onFeature, onCoordinate
       li.append(head);
       list.append(li);
       items.push({ kind: "coords", payload: state.coords });
-      status.textContent = "Press Enter to jump";
+      for (const f of state.trackHits ?? []) addTrackItem(f, null, state.replicons);
+      status.textContent = state.trackHits?.length
+        ? `Press Enter to jump · ${state.trackHits.length} track feature${state.trackHits.length > 1 ? "s" : ""} here`
+        : "Press Enter to jump";
       open(true);
       return;
     }
-    const { result, replicons } = state;
-    if (!result.total) {
+    const { result, replicons, tracks } = state;
+    if (!result.total && !tracks?.total) {
       status.textContent = state.short ? `No exact matches (type at least ${MIN_PARTIAL} characters to search text)` : "No matches";
       status.classList.add("is-empty");
       open(true);
@@ -194,11 +200,40 @@ export function createSearchBox(container, { getContext, onFeature, onCoordinate
       list.append(li);
       items.push({ kind: "feature", payload: f });
     });
-    status.textContent =
+    for (const hit of tracks?.results ?? []) addTrackItem(hit.feature, hit, replicons);
+    const genes =
       result.total > result.results.length
         ? `${result.results.length} of ${formatInt(result.total)} results`
         : `${formatInt(result.total)} result${result.total === 1 ? "" : "s"}`;
+    const trackText = tracks?.total
+      ? ` · ${tracks.total > tracks.results.length ? `${tracks.results.length} of ` : ""}${formatInt(tracks.total)} track feature${tracks.total === 1 ? "" : "s"}`
+      : "";
+    status.textContent = genes + trackText;
     open(true);
+  }
+
+  /** A track feature (e.g. TSS) row: "TSS 189 (+) · TSS (Kim 2012)", location and matched field. */
+  function addTrackItem(f, hit, replicons) {
+    const li = el("li", "search-item is-track");
+    li.id = `${id}-opt-${items.length}`;
+    li.setAttribute("role", "option");
+    const head = el("div", "search-head");
+    const strand = f.strand === 1 ? "+" : f.strand === -1 ? "−" : "";
+    head.append(
+      el("span", "search-name", f.position != null ? `TSS ${formatInt(f.position)} (${strand})` : `${formatInt(f.start)}–${formatInt(f.end)}`),
+      el("span", "search-track", f.track.label),
+      el("span", "search-loc", location(f, replicons)),
+    );
+    li.append(head);
+    if (hit) {
+      const match = el("div", "search-match");
+      match.append(el("span", "search-field", `${hit.field}: `), highlighted(hit.value, hit.index, hit.length));
+      li.append(match);
+    } else if (f.name) {
+      li.append(el("div", "search-match", `reported gene: ${f.name}`));
+    }
+    list.append(li);
+    items.push({ kind: "feature", payload: f });
   }
 
   function choose(i) {
@@ -239,9 +274,11 @@ export function createSearchBox(container, { getContext, onFeature, onCoordinate
         } else if (last?.coords) {
           choose(0);
         } else if (last?.result) {
-          const { result } = last;
-          // One exact hit (symbol, locus_tag, protein_id, RefSeq tag), or a single result: jump.
-          if (result.exactCount === 1 || result.total === 1) choose(0);
+          const { result, tracks } = last;
+          // One exact gene (symbol, locus_tag, protein_id, RefSeq tag), or a single result: jump.
+          // Track features (listed after the genes) jump only when no gene matches.
+          if (result.exactCount === 1 || (result.total === 1 && !tracks?.total)) choose(0);
+          else if (!result.total && (tracks?.exactCount === 1 || tracks?.total === 1)) choose(0);
           else if (items.length) setActive(0);
         }
         break;

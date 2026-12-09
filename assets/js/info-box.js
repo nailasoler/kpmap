@@ -36,6 +36,14 @@ function organismName(organism, strain) {
   if (strain && organism.endsWith(` ${strain}`)) {
     taxon = organism.slice(0, -strain.length - 1);
     suffix = strain;
+  } else if (strain && strain.includes(";")) {
+    // Several strain names (e.g. "ATCC 700721; MGH 78578"): use the one ending the organism name.
+    const names = strain.split(/;\s*/);
+    const own = names.find((n) => organism.endsWith(` ${n}`));
+    if (own) {
+      taxon = organism.slice(0, -own.length - 1);
+      suffix = own;
+    }
   } else if (strain && !organism.includes(strain)) {
     suffix = strain; // e.g. NCBI organism "Klebsiella pneumoniae" + strain "ATCC 10031"
   }
@@ -144,6 +152,15 @@ function render(box, meta, annotationId) {
     item("Features", features, featuresTitle, true),
     item("Annotation", annotationText, annotationTitle, true),
     item("Cross-ref", xrefText, xref ? `Searchable qualifiers: ${xref.qualifiers.join(", ")}` : null, true),
+    meta.strain && meta.strain.includes(";") ? item("Strain", meta.strain, "Strain names in the NCBI assembly report") : null,
+    meta.tracks?.length
+      ? item(
+          "Tracks",
+          meta.tracks.map((t) => `${t.label} · ${formatInt(t.count)}`).join("; "),
+          meta.tracks.map((t) => `${t.label}: doi ${t.doi}`).join("\n"),
+          true,
+        )
+      : null,
     item("Released", assembly.release_date),
     item("BioProject", assembly.bioproject),
     item("BioSample", assembly.biosample),

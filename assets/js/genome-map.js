@@ -11,6 +11,7 @@ import { drawGenes, drawLane, geometry, rowBox } from "./features.js";
 import { createMinimap } from "./minimap.js";
 import { createTooltip } from "./tooltip.js";
 import { createSequenceView } from "./sequence-view.js";
+import { createTrackLanes } from "./track-lanes.js";
 
 const MARGIN_LEFT = 28; // room for the strand labels
 const MARGIN_RIGHT = 12;
@@ -27,11 +28,15 @@ let clipCounter = 0;
  * @param {(win: {start, end, span}) => void} options.onViewChange
  * @param {(feature: object|null) => void} options.onSelect - null when empty map space is clicked
  * @param {() => Promise<string>} options.loadSequence - the replicon sequence (loaded when first needed)
+ * @param {object[]} [options.tracks] - enabled tracks for this replicon (see track-lanes.js)
+ * @param {string} [options.annotationId] - annotation of the dataset (for TSS links in tooltips)
  */
 export function createMap(mapEl, prepared, options) {
   const { replicon } = prepared;
   const geo = geometry(prepared.rowCount);
   const byId = new Map(prepared.features.map((f) => [f.id, f]));
+  const tracks = options.tracks ?? [];
+  for (const t of tracks) for (const f of t.features) byId.set(f.id, f);
   let selectedId = options.selectedId && byId.has(options.selectedId) ? options.selectedId : null;
   let marker = options.marker ?? null;
 
@@ -57,6 +62,8 @@ export function createMap(mapEl, prepared, options) {
   const axis = clipped.append("line").attr("class", "axis").attr("y1", geo.axisY).attr("y2", geo.axisY);
   const laneLayer = clipped.append("g").attr("class", "lane");
   const geneLayer = clipped.append("g").attr("class", "genes");
+  const trackLayer = clipped.append("g").attr("class", "tracks");
+  const trackLanes = createTrackLanes(trackLayer, tracks);
   const seqLayer = clipped.append("g").attr("class", "sequence");
   const overlay = clipped.append("g").attr("class", "overlay");
   const seqMargin = svg.append("g").attr("transform", `translate(${MARGIN_LEFT / 2},0)`);
@@ -81,7 +88,7 @@ export function createMap(mapEl, prepared, options) {
   // Click on a gene (or lane feature) selects it; a click on empty space clears
   // the selection. Drags do not count as clicks (zoom.clickDistance).
   const featureAt = (target) => {
-    const el = target.closest?.("g.feature, rect.lane-feature, rect.seq-feature");
+    const el = target.closest?.("g.feature, rect.lane-feature, rect.seq-feature, g.track-feature");
     if (!el) return null;
     const datum = d3.select(el).datum();
     return datum?.f ?? datum; // sequence rows bind {f: feature, ...}
@@ -97,7 +104,7 @@ export function createMap(mapEl, prepared, options) {
   plot.on("pointermove", (event) => {
     if (plot.classed("is-dragging") || event.buttons) return tooltip.hide();
     const feature = featureAt(event.target);
-    if (feature) tooltip.hover(feature, replicon, event.clientX, event.clientY);
+    if (feature) tooltip.hover(feature, replicon, event.clientX, event.clientY, options.annotationId);
     else tooltip.hide();
   });
   plot.on("pointerleave", () => tooltip.hide());
@@ -119,8 +126,20 @@ export function createMap(mapEl, prepared, options) {
     drawLane(laneLayer, visibleFeatures(prepared.lane, from, to, prepared.maxLaneLength), x, geo, width);
     drawGenes(geneLayer, visibleFeatures(prepared.genes, from, to, prepared.maxGeneLength), x, geo, prepared.rows, width);
 
-    // Sequence view below the gene lanes; the SVG grows or shrinks with its mode.
-    const seq = seqView.draw(x, width, geo.height, { sequence, selectedId });
+    // Track lanes, then the sequence view, below the gene lanes; the SVG grows or shrinks with them.
+    const tracksHeight = trackLanes.draw(x, width, geo.height, { selectedId });
+    const seqTop = geo.height + tracksHeight;
+    const marks = [];
+    if (sequence) {
+      const [ma, mb] = x.domain();
+      for (const t of tracks) {
+        if (t.meta.type !== "tss") continue;
+        for (const f of visibleFeatures(t.features, Math.floor(ma) - 60, Math.ceil(mb) + 60, t.maxLength)) {
+          marks.push({ position: f.position, strand: f.strand, region: f.derived?.region ?? null, color: t.color, selected: f.id === selectedId });
+        }
+      }
+    }
+    const seq = seqView.draw(x, width, seqTop, { sequence, selectedId, marks });
     if (seq.mode !== "hidden" && !sequence && !sequenceRequested) {
       sequenceRequested = true;
       options
@@ -134,7 +153,7 @@ export function createMap(mapEl, prepared, options) {
           sequenceRequested = false;
         });
     }
-    const height = geo.height + seq.height;
+    const height = seqTop + seq.height;
     if (height !== totalHeight) {
       totalHeight = height;
       svg.attr("height", height);
@@ -145,7 +164,8 @@ export function createMap(mapEl, prepared, options) {
 
     // Selection outline (works at every zoom level, including merged blocks).
     const sel = selectedId ? byId.get(selectedId) : null;
-    if (sel) {
+    if (sel && !sel.track) {
+      // (track features are outlined in their own lane)
       const box = rowBox(sel, prepared.rows, geo);
       const x0 = Math.max(x(sel.start - 1), -10);
       const x1 = Math.min(x(sel.end), width + 10);
