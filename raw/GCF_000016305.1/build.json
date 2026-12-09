@@ -1,0 +1,17 @@
+{
+  "strain_label": "MGH 78578",
+  "default_annotation": "refseq",
+  "annotations": [
+    {
+      "id": "refseq",
+      "label": "NCBI RefSeq",
+      "short_label": "NCBI RefSeq (2025)",
+      "file": "genomic.gbff",
+      "description": "RefSeq annotation distributed with the assembly (GCF_000016305.1-RS_2025_03_23, NCBI PGAP 6.9).",
+      "tool": "NCBI PGAP",
+      "version": "6.9",
+      "date": "2025-03-23"
+    }
+  ],
+  "tracks": "tracks.json"
+}
