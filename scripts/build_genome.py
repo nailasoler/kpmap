@@ -10,6 +10,8 @@ raw/<accession>/build.json (see notes/PROJECT.md, section 6):
 
     {
       "site_default": true,                      # optional: this assembly opens first on the site
+      "strain_label": "MGH 78578",               # optional: display name when the NCBI strain field lists several
+      "tracks": "tracks.json",                   # optional: extra tracks (TSS, regions), see build_tracks.py
       "reference_file": "genomic.gbff",          # NCBI original: replicon names/topology, sequence check
       "default_annotation": "refseq",
       "annotations": [
@@ -44,10 +46,12 @@ from Bio import SeqIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import build_tracks  # noqa: E402
 import crossref  # noqa: E402
 import gbff_to_json  # noqa: E402
 import ncbi_metadata  # noqa: E402
 import validate_data  # noqa: E402
+import validate_tracks  # noqa: E402
 
 
 def load_config(raw_dir):
@@ -191,16 +195,34 @@ def build_assembly(accession, raw_root, out_root):
         legacy.unlink()
         print(f"   removed legacy flat-layout file {legacy}")
 
+    track_summaries, track_problems = [], []
+    if (raw_dir / "tracks.json").exists():
+        print(f"\n== Tracks (raw/{accession}/tracks.json)")
+        track_summaries, track_problems = build_tracks.build(accession, raw_dir, out_root, shared, genomes)
+
     print(f"\n== Metadata")
     args = [str(raw_dir), "--out", str(out_root), "--default-annotation", config["default_annotation"]]
     for ann in annotations:
         args += ["--genome", str(assembly_dir / ann["id"] / "genome.json")]
     ncbi_metadata.main(args)
+    if track_summaries:
+        # Added only when the assembly has tracks, so other metadata files stay byte-identical.
+        meta_path = assembly_dir / "metadata.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["tracks"] = track_summaries
+        with open(meta_path, "w", encoding="utf-8") as fh:
+            json.dump(meta, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
 
     results = {}
     for ann in annotations:
         print(f"\n== Validate {accession}/{ann['id']}")
         results[f"{accession}/{ann['id']}"] = validate_data.main([str(raw_dir / ann["file"]), str(assembly_dir / ann["id"])])
+    if track_problems:
+        results[f"{accession} tracks (build)"] = 1
+    for t in track_summaries:
+        print(f"\n== Validate track {accession}/{t['id']}")
+        results[f"{accession} track {t['id']}"] = validate_tracks.main([accession, t["id"], "--raw", str(raw_root), "--out", str(out_root)])
     return results
 
 
@@ -225,8 +247,7 @@ def write_catalog(raw_root, out_root):
             entry_meta = next((a for a in meta.get("annotations", []) if a.get("id") == ann["id"]), {})
             dataset_id = f"{accession}/{ann['id']}"
             is_default = ann["id"] == config["default_annotation"]
-            datasets.append(
-                {
+            entry = {
                     "id": dataset_id,
                     "accession": accession,
                     "organism": meta.get("organism"),
@@ -243,8 +264,13 @@ def write_catalog(raw_root, out_root):
                         "sequences": f"{accession}/",
                     },
                     "counts": {k: entry_meta.get("counts", {}).get(k) for k in ("genes_total", "features_total")},
-                }
-            )
+            }
+            # Optional keys, only when present (other catalog entries stay unchanged).
+            if config.get("strain_label"):
+                entry["strain_label"] = config["strain_label"]
+            if meta.get("tracks"):
+                entry["tracks"] = meta["tracks"]
+            datasets.append(entry)
             if is_default:
                 first_default = first_default or dataset_id
                 if config.get("site_default") and site_default is None:
