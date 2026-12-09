@@ -1,0 +1,49 @@
+{
+  "studies": [
+    {
+      "id": "kim2012",
+      "short": "Kim 2012",
+      "citation": "Kim D, Hong JS, Qiu Y, Nagarajan H, Seo JH, Cho BK, Tsai SF, Palsson BØ (2012). Comparative analysis of regulatory elements between Escherichia coli and Klebsiella pneumoniae by genome-wide transcription start site profiling. PLoS Genetics 8(8): e1002867.",
+      "doi": "10.1371/journal.pgen.1002867",
+      "method": "TSS profiling: modified 5′RACE followed by deep sequencing of primary transcripts",
+      "condition": "mid-exponential growth (as described in the paper)",
+      "reuse": "PLOS publishes articles and supporting information under a Creative Commons Attribution (CC BY) licence; cite the article. Check the licence statement on the article page for the exact version."
+    }
+  ],
+  "tracks": [
+    {
+      "id": "kim2012_tss",
+      "study": "kim2012",
+      "label": "TSS (Kim 2012)",
+      "type": "tss",
+      "default_on": true,
+      "file": "tracks/pgen.1002867.s007.xlsx",
+      "format": "xlsx",
+      "sheet": "K. pneumoniae TSS",
+      "header_row": 6,
+      "expected_rows": 3143,
+      "coordinates": "1-based",
+      "columns": {
+        "replicon": "Chromosome",
+        "position": "TSS position",
+        "strand": "Strand",
+        "score": "TSS reads",
+        "name": "Gene name",
+        "sequence": "Sequence -50 nt upstream + TSS (51 nt)"
+      },
+      "score_label": "average reads (over replicates)",
+      "strand_values": { "+": 1, "-": -1 },
+      "replicon_map": {
+        "NC_009648": "NC_009648.1",
+        "NC_009649": "NC_009649.1",
+        "NC_009650": "NC_009650.1",
+        "NC_009651": "NC_009651.1",
+        "NC_009652": "NC_009652.1",
+        "NC_009653": "NC_009653.1"
+      },
+      "sequence_check": { "from": -50, "to": 0 },
+      "region": { "from": -50, "to": -1, "label": "−50 to −1 (the upstream part of the Table S1 sequence)" },
+      "reported_gene": { "id": "Gene ID", "start": "Gene start", "end": "Gene end", "utr": "5' UTR length" }
+    }
+  ]
+}

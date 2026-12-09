@@ -1,0 +1,145 @@
+{
+  "accession": "GCF_000016305.1",
+  "paired_accession": "GCA_000016305.1",
+  "source_database": "SOURCE_DATABASE_REFSEQ",
+  "organism": "Klebsiella pneumoniae subsp. pneumoniae MGH 78578",
+  "strain": "ATCC 700721; MGH 78578",
+  "tax_id": 272620,
+  "assembly": {
+    "name": "ASM1630v1",
+    "level": "Complete Genome",
+    "status": "current",
+    "release_date": "2007-07-05",
+    "submitter": "The Klebsiella pneumoniae Genome Sequencing Project",
+    "bioproject": "PRJNA31",
+    "biosample": "SAMN02603941"
+  },
+  "stats": {
+    "total_length": 5694894,
+    "gc_percent": 57,
+    "number_of_replicons": 6,
+    "number_of_contigs": 6,
+    "contig_n50": 5315120
+  },
+  "annotation": {
+    "name": "GCF_000016305.1-RS_2025_03_23",
+    "provider": "NCBI RefSeq",
+    "release_date": "2025-03-23",
+    "genes_total": 5603,
+    "genes_protein_coding": 5321,
+    "genes_non_coding": 123,
+    "pseudogenes": 159
+  },
+  "checkm": {
+    "completeness": 98.88,
+    "contamination": 0.23,
+    "marker_set": "Klebsiella pneumoniae",
+    "version": "v1.2.3"
+  },
+  "ani_best_match": {
+    "assembly": "GCA_000788015.1",
+    "organism": "Klebsiella pneumoniae",
+    "category": "type",
+    "ani": 99.25
+  },
+  "replicons": [
+    {
+      "id": "NC_009648.1",
+      "name": "chromosome",
+      "type": "chromosome",
+      "genbank_accession": "CP000647.1",
+      "length": 5315120,
+      "gc_percent": 57.5
+    },
+    {
+      "id": "NC_009649.1",
+      "name": "pKPN3",
+      "type": "plasmid",
+      "genbank_accession": "CP000648.1",
+      "length": 175879,
+      "gc_percent": 51.5
+    },
+    {
+      "id": "NC_009650.1",
+      "name": "pKPN4",
+      "type": "plasmid",
+      "genbank_accession": "CP000649.1",
+      "length": 107576,
+      "gc_percent": 53.5
+    },
+    {
+      "id": "NC_009651.1",
+      "name": "pKPN5",
+      "type": "plasmid",
+      "genbank_accession": "CP000650.1",
+      "length": 88582,
+      "gc_percent": 54.0
+    },
+    {
+      "id": "NC_009652.1",
+      "name": "pKPN6",
+      "type": "plasmid",
+      "genbank_accession": "CP000651.1",
+      "length": 4259,
+      "gc_percent": 41.5
+    },
+    {
+      "id": "NC_009653.1",
+      "name": "pKPN7",
+      "type": "plasmid",
+      "genbank_accession": "CP000652.1",
+      "length": 3478,
+      "gc_percent": 45.5
+    }
+  ],
+  "default_annotation": "refseq",
+  "annotations": [
+    {
+      "label": "NCBI RefSeq",
+      "short_label": "NCBI RefSeq (2025)",
+      "description": "RefSeq annotation distributed with the assembly (GCF_000016305.1-RS_2025_03_23, NCBI PGAP 6.9).",
+      "tool": "NCBI PGAP",
+      "version": "6.9",
+      "date": "2025-03-23",
+      "id": "refseq",
+      "source_file": "raw/GCF_000016305.1/genomic.gbff",
+      "counts": {
+        "features_total": 5621,
+        "features_by_type": {
+          "CDS": 5480,
+          "misc_feature": 7,
+          "ncRNA": 11,
+          "rRNA": 25,
+          "regulatory": 11,
+          "tRNA": 86,
+          "tmRNA": 1
+        },
+        "genes_total": 5603,
+        "genes_protein_coding": 5321,
+        "genes_rna": 123,
+        "pseudogenes": 159,
+        "features_with_gene_symbol": 2513,
+        "genes_with_gene_symbol": 2512
+      },
+      "genome_file": "data/GCF_000016305.1/refseq/genome.json"
+    }
+  ],
+  "ncbi_url": "https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000016305.1/",
+  "source_files": [
+    "raw/GCF_000016305.1/assembly_data_report.jsonl",
+    "raw/GCF_000016305.1/sequence_report.jsonl"
+  ],
+  "tracks": [
+    {
+      "id": "kim2012_tss",
+      "label": "TSS (Kim 2012)",
+      "type": "tss",
+      "count": 3143,
+      "study": "kim2012",
+      "short": "Kim 2012",
+      "doi": "10.1371/journal.pgen.1002867",
+      "default_on": true,
+      "path": "GCF_000016305.1/tracks/kim2012_tss.json"
+    }
+  ]
+}

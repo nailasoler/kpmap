@@ -3,6 +3,45 @@
   "default": "GCF_000240185.1/refseq",
   "datasets": [
     {
+      "id": "GCF_000016305.1/refseq",
+      "accession": "GCF_000016305.1",
+      "organism": "Klebsiella pneumoniae subsp. pneumoniae MGH 78578",
+      "strain": "ATCC 700721; MGH 78578",
+      "annotation": {
+        "id": "refseq",
+        "label": "NCBI RefSeq",
+        "short_label": "NCBI RefSeq (2025)",
+        "description": "RefSeq annotation distributed with the assembly (GCF_000016305.1-RS_2025_03_23, NCBI PGAP 6.9).",
+        "tool": "NCBI PGAP",
+        "version": "6.9",
+        "date": "2025-03-23"
+      },
+      "assembly_default": true,
+      "paths": {
+        "genome": "GCF_000016305.1/refseq/genome.json",
+        "metadata": "GCF_000016305.1/metadata.json",
+        "sequences": "GCF_000016305.1/"
+      },
+      "counts": {
+        "genes_total": 5603,
+        "features_total": 5621
+      },
+      "strain_label": "MGH 78578",
+      "tracks": [
+        {
+          "id": "kim2012_tss",
+          "label": "TSS (Kim 2012)",
+          "type": "tss",
+          "count": 3143,
+          "study": "kim2012",
+          "short": "Kim 2012",
+          "doi": "10.1371/journal.pgen.1002867",
+          "default_on": true,
+          "path": "GCF_000016305.1/tracks/kim2012_tss.json"
+        }
+      ]
+    },
+    {
       "id": "GCF_000240185.1/refseq",
       "accession": "GCF_000240185.1",
       "organism": "Klebsiella pneumoniae subsp. pneumoniae HS11286",
