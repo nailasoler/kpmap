@@ -7,7 +7,118 @@
       "doi": "10.1371/journal.pgen.1002867",
       "method": "TSS profiling: modified 5′RACE followed by deep sequencing of primary transcripts",
       "condition": "mid-exponential growth (as described in the paper)",
-      "reuse": "PLOS publishes articles and supporting information under a Creative Commons Attribution (CC BY) licence; cite the article. Check the licence statement on the article page for the exact version."
+      "reuse": "PLOS publishes articles and supporting information under a Creative Commons Attribution (CC BY) licence; cite the article. Check the licence statement on the article page for the exact version.",
+      "display": {
+        "label": "Kim et al. 2012",
+        "citation": "PLoS Genetics 8(8): e1002867"
+      }
+    },
+    {
+      "id": "seo2012",
+      "short": "Seo 2012",
+      "citation": "Seo JH, Hong JS, Kim D, Cho BK, Huang TW, Tsai SF, Palsson BO, Charusanti P (2012). Multiple-omic data analysis of Klebsiella pneumoniae MGH 78578 reveals its transcriptional architecture and regulatory features. BMC Genomics 13: 679.",
+      "doi": "10.1186/1471-2164-13-679",
+      "method": "Tiling-array transcriptome (RNAP-guided transcript segments, RTS), ChIP-chip of RNAP, RpoD (σ70) and RpoS (σS), and TSS profiling (modified 5′RACE + deep sequencing)",
+      "condition": "glucose M9 minimal medium, 37 °C; mid-exponential (OD600 0.6) and stationary (OD600 1.3) phase (as described in the paper)",
+      "genome_reference": "GenBank CP000647.1–CP000652.1 (the RefSeq NC_009648.1–NC_009653.1 records state they are identical to these)",
+      "reuse": "The article PDF states: © 2012 Seo et al.; licensee BioMed Central Ltd. Open Access article distributed under the terms of the Creative Commons Attribution License (http://creativecommons.org/licenses/by/2.0), which permits unrestricted use, distribution, and reproduction in any medium, provided the original work is properly cited.",
+      "display": {
+        "label": "Seo et al. 2012",
+        "citation": "BMC Genomics 13: 679"
+      },
+      "replicon_map": {
+        "NC_009648": {
+          "id": "NC_009648.1",
+          "genbank": "CP000647.1"
+        },
+        "NC_009649": {
+          "id": "NC_009649.1",
+          "genbank": "CP000648.1"
+        },
+        "NC_009650": {
+          "id": "NC_009650.1",
+          "genbank": "CP000649.1"
+        },
+        "NC_009651": {
+          "id": "NC_009651.1",
+          "genbank": "CP000650.1"
+        },
+        "NC_009652": {
+          "id": "NC_009652.1",
+          "genbank": "CP000651.1"
+        },
+        "NC_009653": {
+          "id": "NC_009653.1",
+          "genbank": "CP000652.1"
+        }
+      },
+      "id_corrections": {
+        "NRTS_C_009648_1702012_1702991_+_stat": "RTS_NC_009648_1702012_1702991_+_stat"
+      },
+      "files": {
+        "S1": {
+          "file": "tracks/seo2012/1471-2164-13-679-S1.xlsx",
+          "sheet": "combinedRTSwithGene",
+          "header_rows": 2,
+          "label": "Additional file 1: all RTSs detected (exponential and stationary phase)"
+        },
+        "S2": {
+          "file": "tracks/seo2012/1471-2164-13-679-S2.xlsx",
+          "sheet": "RTS_multiple_TSS_sigma_binding",
+          "header_rows": 1,
+          "label": "Additional file 2: RTSs containing more than one TSS"
+        },
+        "S3": {
+          "file": "tracks/seo2012/1471-2164-13-679-S3.xlsx",
+          "sheet": "unannotated_list",
+          "header_rows": 1,
+          "label": "Additional file 3: putative sRNAs"
+        },
+        "S4": {
+          "file": "tracks/seo2012/1471-2164-13-679-S4.xlsx",
+          "sheet": "pORF_exponential_blast",
+          "header_rows": 2,
+          "label": "Additional file 4: putative ORFs"
+        },
+        "S5": {
+          "file": "tracks/seo2012/1471-2164-13-679-S5.xlsx",
+          "sheet": "antisense_analysis_gene_coverag",
+          "header_rows": 2,
+          "label": "Additional file 5: antisense transcripts"
+        },
+        "S6": {
+          "file": "tracks/seo2012/1471-2164-13-679-S6.xlsx",
+          "sheet": "virulence_expression_fromcalls",
+          "header_rows": 1,
+          "label": "Additional file 6: expression of the five sigma factors and known virulence genes, exponential vs stationary phase",
+          "use": "documented only (gene-level table), see TRACKS.md"
+        },
+        "S7": {
+          "file": "tracks/seo2012/1471-2164-13-679-S7.xlsx",
+          "sheet": "RNAP_sigmaD_sigmaS_for_RTS_havi",
+          "header_rows": 2,
+          "label": "Additional file 7: RTS and ChIP-chip data for known virulence genes",
+          "use": "documented only (gene-level table), see TRACKS.md"
+        },
+        "S8": {
+          "file": "tracks/seo2012/1471-2164-13-679-S8.xlsx",
+          "sheet": "rts_rnap",
+          "header_rows": 1,
+          "label": "Additional file 8: RNAP binding sites and their associated RTSs"
+        },
+        "S9": {
+          "file": "tracks/seo2012/1471-2164-13-679-S9.xlsx",
+          "sheet": "rts_sigd",
+          "header_rows": 1,
+          "label": "Additional file 9: RpoD binding sites and their associated RTSs"
+        },
+        "S10": {
+          "file": "tracks/seo2012/1471-2164-13-679-S10.xlsx",
+          "sheet": "rts_sigs",
+          "header_rows": 1,
+          "label": "Additional file 10: RpoS binding sites and their associated RTSs"
+        }
+      }
     }
   ],
   "tracks": [
@@ -17,7 +128,7 @@
       "label": "TSS (Kim 2012)",
       "type": "tss",
       "default_on": true,
-      "file": "tracks/pgen.1002867.s007.xlsx",
+      "file": "tracks/kim2012/pgen.1002867.s007.xlsx",
       "format": "xlsx",
       "sheet": "K. pneumoniae TSS",
       "header_row": 6,
@@ -32,7 +143,10 @@
         "sequence": "Sequence -50 nt upstream + TSS (51 nt)"
       },
       "score_label": "average reads (over replicates)",
-      "strand_values": { "+": 1, "-": -1 },
+      "strand_values": {
+        "+": 1,
+        "-": -1
+      },
       "replicon_map": {
         "NC_009648": "NC_009648.1",
         "NC_009649": "NC_009649.1",
@@ -41,9 +155,146 @@
         "NC_009652": "NC_009652.1",
         "NC_009653": "NC_009653.1"
       },
-      "sequence_check": { "from": -50, "to": 0 },
-      "region": { "from": -50, "to": -1, "label": "−50 to −1 (the upstream part of the Table S1 sequence)" },
-      "reported_gene": { "id": "Gene ID", "start": "Gene start", "end": "Gene end", "utr": "5' UTR length" }
+      "sequence_check": {
+        "from": -50,
+        "to": 0
+      },
+      "region": {
+        "from": -50,
+        "to": -1,
+        "label": "−50 to −1 (the upstream part of the Table S1 sequence)"
+      },
+      "reported_gene": {
+        "id": "Gene ID",
+        "start": "Gene start",
+        "end": "Gene end",
+        "utr": "5' UTR length"
+      }
+    },
+    {
+      "id": "seo2012_rts",
+      "study": "seo2012",
+      "label": "RTS (Seo 2012)",
+      "type": "interval",
+      "reader": "seo2012",
+      "kind": "rts",
+      "default_on": false,
+      "expected_features": 4792,
+      "tables": [
+        "S1",
+        "S2"
+      ],
+      "derived_rules": {
+        "rts": "one feature per RTS interval (replicon, strand, start, stop) with the phases it was seen in: S1 rows (and phases) giving the same interval are merged; S2 rows are attached to the RTS with the same interval and phase",
+        "tss_s2": "TSS positions listed in S2 for that RTS"
+      }
+    },
+    {
+      "id": "seo2012_srna",
+      "study": "seo2012",
+      "label": "Putative sRNAs (Seo 2012)",
+      "type": "interval",
+      "reader": "seo2012",
+      "kind": "srna",
+      "default_on": false,
+      "expected_features": 15,
+      "tables": [
+        "S3"
+      ],
+      "score_label": "Rfam bit score",
+      "derived_rules": {
+        "interval": "the Rfam hit (Genomic position); strand and phase from the RTS id",
+        "relative_position_check": "RTS start + Start − 1 .. RTS start + End − 1 on + (from the RTS end on −) equals the Genomic position"
+      }
+    },
+    {
+      "id": "seo2012_porf",
+      "study": "seo2012",
+      "label": "Putative ORFs (Seo 2012)",
+      "type": "interval",
+      "reader": "seo2012",
+      "kind": "porf",
+      "default_on": false,
+      "expected_features": 119,
+      "tables": [
+        "S4"
+      ],
+      "derived_rules": {
+        "interval": "Genomic position a~b; a > b means the − strand",
+        "fits_genome": "starts with ATG/GTG/TTG, a single stop codon at the end, length = 3 × (peptide length + 1)",
+        "peptide": "translation of the interval (table 11), without the stop",
+        "current_cds": "a current CDS on the same strand with identical coordinates or the same stop codon"
+      }
+    },
+    {
+      "id": "seo2012_antisense",
+      "study": "seo2012",
+      "label": "Antisense transcripts (Seo 2012)",
+      "type": "interval",
+      "reader": "seo2012",
+      "kind": "antisense",
+      "default_on": false,
+      "expected_features": 155,
+      "tables": [
+        "S5"
+      ],
+      "derived_rules": {
+        "interval": "one feature per antisense RTS id; its S5 rows (one per sense RTS / gene pair) are kept under reported"
+      }
+    },
+    {
+      "id": "seo2012_rnap",
+      "study": "seo2012",
+      "label": "RNAP binding (Seo 2012)",
+      "type": "interval",
+      "reader": "seo2012",
+      "kind": "binding",
+      "default_on": false,
+      "table": "S8",
+      "factor": "RNAP",
+      "tables": [
+        "S8"
+      ],
+      "derived_rules": {
+        "interval": "one feature per distinct site (replicon, strand of its RTS, start, end), with the phases and RTSs that list it"
+      },
+      "expected_features": 1780
+    },
+    {
+      "id": "seo2012_rpod",
+      "study": "seo2012",
+      "label": "RpoD (σ70) binding (Seo 2012)",
+      "type": "interval",
+      "reader": "seo2012",
+      "kind": "binding",
+      "default_on": false,
+      "table": "S9",
+      "factor": "RpoD",
+      "tables": [
+        "S9"
+      ],
+      "derived_rules": {
+        "interval": "one feature per distinct site (replicon, strand of its RTS, start, end), with the phases and RTSs that list it"
+      },
+      "expected_features": 1085
+    },
+    {
+      "id": "seo2012_rpos",
+      "study": "seo2012",
+      "label": "RpoS (σS) binding (Seo 2012)",
+      "type": "interval",
+      "reader": "seo2012",
+      "kind": "binding",
+      "default_on": false,
+      "table": "S10",
+      "factor": "RpoS",
+      "tables": [
+        "S10"
+      ],
+      "derived_rules": {
+        "interval": "one feature per distinct site (replicon, strand of its RTS, start, end), with the phases and RTSs that list it"
+      },
+      "expected_features": 1110
     }
   ]
 }
