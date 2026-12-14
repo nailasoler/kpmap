@@ -14,6 +14,8 @@
 //      4 substring in any other qualifier (EC_number, note, db_xref, inference, old_locus_tag, ...)
 //   All matching is case-insensitive. Translations and sequences are never searched.
 
+import { reportedTexts } from "./track-format.js";
+
 export const MIN_PARTIAL = 2;
 export const TIER_LABELS = ["gene symbol", "identifier", "symbol prefix", "product", "qualifier"];
 
@@ -248,9 +250,18 @@ export function paddedWindow(feature, repliconLength, minWindow = 100) {
 export function buildTrackIndex(tracks) {
   const entries = [];
   for (const { meta, features } of tracks) {
+    if (!features) continue; // not loaded yet
     const keys = meta.search_columns ?? null;
     for (const f of features) {
       const texts = [];
+      if (Array.isArray(f.reported)) {
+        // Interval tracks: name, id, then every text cell of the source rows.
+        if (f.name) texts.push(["name", f.name.toLowerCase(), f.name]);
+        texts.push(["id", f.id.toLowerCase(), f.id]);
+        for (const [col, value] of reportedTexts(f)) texts.push([col, value.toLowerCase(), value]);
+        entries.push({ feature: f, texts });
+        continue;
+      }
       for (const [col, value] of Object.entries(f.reported ?? {})) {
         if (value === null || value === "" || typeof value === "number") continue;
         if (keys && !keys.includes(col)) continue;
@@ -262,7 +273,7 @@ export function buildTrackIndex(tracks) {
   }
   const byPosition = new Map(); // "replicon:position" -> features
   for (const { features } of tracks) {
-    for (const f of features) {
+    for (const f of features ?? []) {
       if (f.position == null) continue;
       const k = `${f.replicon}:${f.position}`;
       if (!byPosition.has(k)) byPosition.set(k, []);
@@ -297,10 +308,21 @@ export function searchTracks(index, query, limit = 20) {
 /** Track features at a searched position or inside a searched range (max `limit`). */
 export function tracksAtCoordinates(index, { replicon, start, end, kind }, limit = 20) {
   if (!index) return [];
-  if (kind === "position") return (index.byPosition.get(`${replicon.id}:${start}`) ?? []).slice(0, limit);
   const out = [];
+  if (kind === "position") {
+    // TSSs at the position, then intervals covering it.
+    out.push(...(index.byPosition.get(`${replicon.id}:${start}`) ?? []));
+    for (const { meta, features } of index.tracks) {
+      if (meta.type !== "interval") continue;
+      for (const f of features ?? []) {
+        if (out.length >= limit) return out;
+        if (f.replicon === replicon.id && f.start <= start && f.end >= start) out.push(f);
+      }
+    }
+    return out.slice(0, limit);
+  }
   for (const { features } of index.tracks) {
-    for (const f of features) {
+    for (const f of features ?? []) {
       if (f.replicon === replicon.id && f.start <= end && f.end >= start) out.push(f);
       if (out.length >= limit) return out;
     }

@@ -88,7 +88,7 @@ export function createMap(mapEl, prepared, options) {
   // Click on a gene (or lane feature) selects it; a click on empty space clears
   // the selection. Drags do not count as clicks (zoom.clickDistance).
   const featureAt = (target) => {
-    const el = target.closest?.("g.feature, rect.lane-feature, rect.seq-feature, g.track-feature");
+    const el = target.closest?.("g.feature, rect.lane-feature, rect.seq-feature, g.track-feature, rect.seq-interval");
     if (!el) return null;
     const datum = d3.select(el).datum();
     return datum?.f ?? datum; // sequence rows bind {f: feature, ...}
@@ -139,7 +139,11 @@ export function createMap(mapEl, prepared, options) {
         }
       }
     }
-    const seq = seqView.draw(x, width, seqTop, { sequence, selectedId, marks });
+    const [sa, sb] = x.domain();
+    const strips = tracks
+      .filter((t) => t.meta.type === "interval")
+      .map((t) => ({ color: t.color, packing: t.packing, features: visibleFeatures(t.features, Math.floor(sa) - 1, Math.ceil(sb) + 1, t.maxLength) }));
+    const seq = seqView.draw(x, width, seqTop, { sequence, selectedId, marks, strips });
     if (seq.mode !== "hidden" && !sequence && !sequenceRequested) {
       sequenceRequested = true;
       options

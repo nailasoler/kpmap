@@ -3,6 +3,7 @@
 // Logic lives in search.js; this module is only the UI.
 
 import { featureName, formatInt, repliconLabel } from "./format.js";
+import { phaseText, trackFeatureTitle } from "./track-format.js";
 import { MIN_PARTIAL, parseCoordinates, searchIndex, searchTracks, tracksAtCoordinates } from "./search.js";
 
 const DEBOUNCE_MS = 150;
@@ -218,9 +219,8 @@ export function createSearchBox(container, { getContext, onFeature, onCoordinate
     li.id = `${id}-opt-${items.length}`;
     li.setAttribute("role", "option");
     const head = el("div", "search-head");
-    const strand = f.strand === 1 ? "+" : f.strand === -1 ? "−" : "";
     head.append(
-      el("span", "search-name", f.position != null ? `TSS ${formatInt(f.position)} (${strand})` : `${formatInt(f.start)}–${formatInt(f.end)}`),
+      el("span", "search-name", trackFeatureTitle(f)),
       el("span", "search-track", f.track.label),
       el("span", "search-loc", location(f, replicons)),
     );
@@ -229,8 +229,10 @@ export function createSearchBox(container, { getContext, onFeature, onCoordinate
       const match = el("div", "search-match");
       match.append(el("span", "search-field", `${hit.field}: `), highlighted(hit.value, hit.index, hit.length));
       li.append(match);
-    } else if (f.name) {
+    } else if (f.position != null && f.name) {
       li.append(el("div", "search-match", `reported gene: ${f.name}`));
+    } else if (f.position == null) {
+      li.append(el("div", "search-match", `covers this position${f.phases?.length ? ` · ${phaseText(f)}` : ""}`));
     }
     list.append(li);
     items.push({ kind: "feature", payload: f });

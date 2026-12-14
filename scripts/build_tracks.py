@@ -10,7 +10,11 @@ notes/PROJECT.md, section 6, "Tracks"). Track types:
               optional score, name, sequence for a sequence check, region
               relative to the TSS, reported_gene columns);
   - "region": an interval per row (columns: replicon, start, end; optional
-              strand, score, name).
+              strand, score, name);
+  - "interval" with "reader": built by a study reader (scripts/track_<reader>.py)
+              that may join several tables (e.g. seo2012: RTSs, binding sites,
+              sRNAs, pORFs, antisense transcripts); every source row is kept
+              under "reported" as {source, row, values}.
 Input formats: "xlsx" (sheet, header_row) and "csv"/"tsv" (header_row).
 
 Output: data/<accession>/tracks/<track_id>.json with every original column
@@ -54,6 +58,49 @@ def read_rows(raw_dir, track):
         raise SystemExit(f"STOP: {path}: unsupported format {fmt!r}")
     header = [str(c).strip() if c is not None else "" for c in rows[header_row - 1]]
     data = [r for r in rows[header_row:] if any(c not in (None, "") for c in r)]
+    return header, data
+
+
+def _clean(text):
+    return " ".join(str(text).split())
+
+
+def read_sheet(path, sheet=None, header_rows=1):
+    """Header and data rows of one worksheet, with Excel row numbers.
+
+    Header names join the header rows of each column (merged cells count for
+    every column they span), e.g. "exponential phase: start"; whitespace and
+    line breaks inside a cell become single spaces; a column without a name
+    but with data is called "(column G)". Returns (header, [(row_number, values)]).
+    Blank rows are skipped; row numbers are those shown in Excel.
+    """
+    import openpyxl
+    from openpyxl.utils import get_column_letter
+
+    wb = openpyxl.load_workbook(path, data_only=True)
+    ws = wb[sheet] if sheet else wb.worksheets[0]
+    merged = {}
+    for rng in ws.merged_cells.ranges:
+        top = ws.cell(rng.min_row, rng.min_col).value
+        for r in range(rng.min_row, rng.max_row + 1):
+            for c in range(rng.min_col, rng.max_col + 1):
+                merged[(r, c)] = top
+    rows = [list(r) for r in ws.iter_rows(values_only=True)]
+    data = [(i + 1, r) for i, r in enumerate(rows) if i >= header_rows and any(v not in (None, "") for v in r)]
+    ncol = max([len(r) for _, r in data] + [0])
+    while ncol and all(len(r) < ncol or r[ncol - 1] in (None, "") for _, r in data) and not any(
+        (merged.get((h, ncol)) or ws.cell(h, ncol).value) for h in range(1, header_rows + 1)
+    ):
+        ncol -= 1
+    header = []
+    for c in range(1, ncol + 1):
+        parts = []
+        for r in range(1, header_rows + 1):
+            v = merged.get((r, c), ws.cell(r, c).value)
+            if v not in (None, "") and (not parts or parts[-1] != _clean(v)):
+                parts.append(_clean(v))
+        header.append(": ".join(parts) or f"(column {get_column_letter(c)})")
+    data = [(n, (list(r) + [None] * ncol)[:ncol]) for n, r in data]
     return header, data
 
 
@@ -230,7 +277,7 @@ def build_track(track, study, raw_dir, sequences, replicon_ids, annotations):
         "id": track["id"],
         "label": track["label"],
         "type": ttype,
-        "study": study,
+        "study": study_block(study),
         "source_file": f"raw/{raw_dir.name}/{track['file']}",
         "sheet": track.get("sheet"),
         "header": header,
@@ -255,6 +302,72 @@ def build_track(track, study, raw_dir, sequences, replicon_ids, annotations):
     return out, problems
 
 
+# Study keys that configure the build (file list, replicon names, display
+# labels for the tracks panel); they are not copied into the track files.
+STUDY_CONFIG_KEYS = {"display", "files", "replicon_map", "id_corrections"}
+
+
+def study_block(study):
+    return {k: v for k, v in study.items() if k not in STUDY_CONFIG_KEYS}
+
+
+PHASE_LABELS = {"exp": "exponential phase", "stat": "stationary phase"}
+
+
+def interval_track_out(track, study, annotations):
+    """Returns a function (track, features, sources, stats, unlinked) -> track dict (interval type)."""
+
+    def out(tr, features, sources, stats, unlinked):
+        ordered = []
+        for f in features:
+            g = {k: f[k] for k in ("id", "replicon", "start", "end", "strand", "name") if k in f}
+            if f.get("score") is not None:
+                g["score"] = f["score"]
+            g["phases"] = f["phases"]
+            g["related"] = f["related"]
+            g["derived"] = f["derived"]
+            g["reported"] = f["reported"]
+            ordered.append(g)
+        return {
+            "id": tr["id"],
+            "label": tr["label"],
+            "type": "interval",
+            "kind": tr["kind"],
+            "study": study_block(study),
+            "sources": sources,
+            "phases": PHASE_LABELS,
+            "score_label": tr.get("score_label"),
+            "stranded": True,
+            "default_on": bool(tr.get("default_on")),
+            "annotations": sorted(annotations),
+            "derived_rules": tr.get("derived_rules", {}) | {
+                "links": "current genes overlapping the interval on the same / the opposite strand, by coordinates only",
+                "related": "features of the same study that the tables connect (e.g. a binding site and its RTS)",
+            },
+            "counts": dict(sorted(stats.items())),
+            "unlinked_rows": unlinked,
+            "count": len(ordered),
+            "features": ordered,
+        }
+
+    return out
+
+
+def summary(accession, built, study):
+    disp = study.get("display", {})
+    s = {
+        "id": built["id"], "label": built["label"], "type": built["type"], "count": built["count"],
+        "study": study["id"], "short": study.get("short"), "doi": study.get("doi"),
+        "default_on": built["default_on"], "path": f"{accession}/tracks/{built['id']}.json",
+    }
+    if built.get("kind"):
+        s["kind"] = built["kind"]
+    if disp:
+        s["study_label"] = disp.get("label")
+        s["study_citation"] = disp.get("citation")
+    return s
+
+
 def build(accession, raw_dir, out_dir, sequences, annotations, write=True):
     """Build every track of an assembly. Returns (summaries, problems)."""
     cfg_path = raw_dir / "tracks.json"
@@ -262,12 +375,31 @@ def build(accession, raw_dir, out_dir, sequences, annotations, write=True):
         return [], []
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     studies = {s["id"]: s for s in cfg.get("studies", [])}
+    built_all = {}
+    for track in cfg.get("tracks", []):
+        if track["study"] not in studies:
+            raise SystemExit(f"STOP: track {track['id']}: unknown study {track['study']!r}")
+    # Study readers (several related interval tracks built together).
+    readers = {}
+    for track in cfg.get("tracks", []):
+        if track.get("reader"):
+            readers.setdefault((track["reader"], track["study"]), []).append(track)
+    for (reader, sid), tracks in readers.items():
+        if reader == "seo2012":
+            import track_seo2012
+
+            study = studies[sid]
+            built_all.update(track_seo2012.build_study(study, tracks, raw_dir, sequences, annotations,
+                                                       interval_track_out(None, study, annotations)))
+        else:
+            raise SystemExit(f"STOP: unknown track reader {reader!r}")
     summaries, all_problems = [], []
     for track in cfg.get("tracks", []):
-        study = studies.get(track["study"])
-        if study is None:
-            raise SystemExit(f"STOP: track {track['id']}: unknown study {track['study']!r}")
-        built, problems = build_track(track, study, raw_dir, sequences, set(sequences), annotations)
+        study = studies[track["study"]]
+        if track.get("reader"):
+            built, problems = built_all[track["id"]]
+        else:
+            built, problems = build_track(track, study, raw_dir, sequences, set(sequences), annotations)
         all_problems += [f"{track['id']}: {p}" for p in problems]
         print(f"   track {track['id']}: {built['count']} features; " + "; ".join(f"{k} {v}" for k, v in built["counts"].items()))
         for p in problems[:10]:
@@ -276,11 +408,7 @@ def build(accession, raw_dir, out_dir, sequences, annotations, write=True):
             path = out_dir / accession / "tracks" / f"{track['id']}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(built, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        summaries.append({
-            "id": built["id"], "label": built["label"], "type": built["type"], "count": built["count"],
-            "study": study["id"], "short": study.get("short"), "doi": study.get("doi"),
-            "default_on": built["default_on"], "path": f"{accession}/tracks/{track['id']}.json",
-        })
+        summaries.append(summary(accession, built, study))
     return summaries, all_problems
 
 

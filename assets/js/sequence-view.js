@@ -35,11 +35,27 @@ export function sequenceMode(pxPerBase) {
 const baseColor = (c) => BASE_COLORS[c] ?? OTHER_BASE;
 const complement = (c) => COMPLEMENT[c] ?? "N";
 
-/** Height of the sequence view for a mode and number of feature rows. */
-export function sequenceHeight(mode, rowCount) {
+/** Height of the sequence view for a mode and number of feature rows (+ interval strips). */
+export function sequenceHeight(mode, rowCount, stripsHeight = 0) {
   if (mode === "hidden") return HIDDEN_HEIGHT;
   const s = SIZES[mode];
-  return s.top + 2 * s.genome + s.gap + rowCount * (s.label + s.nt + s.aa + s.rowGap) + s.bottom;
+  return s.top + 2 * s.genome + s.gap + stripsHeight + rowCount * (s.label + s.nt + s.aa + s.rowGap) + s.bottom;
+}
+
+// Interval strips (enabled interval tracks), between the genome rows and the
+// feature rows: thin bars aligned with the bases, one row per packing row
+// (+ strand rows first, then unstranded, then −).
+const STRIP_ROW = 4;
+const STRIP_BAR = 3;
+const STRIP_PAD = 3;
+
+function stripRows(strip) {
+  const c = strip.packing.count;
+  return c[1] + c[0] + c[-1];
+}
+
+export function stripsHeight(strips) {
+  return strips.reduce((h, st) => h + STRIP_PAD + Math.max(stripRows(st), 1) * STRIP_ROW, 0) + (strips.length ? STRIP_PAD : 0);
 }
 
 /**
@@ -92,11 +108,12 @@ export function createSequenceView(layer, marginLayer, prepared) {
     labels: layer.append("g").attr("class", "seq-labels"),
     selection: layer.append("g").attr("class", "seq-selection"),
     marks: layer.append("g").attr("class", "seq-marks"),
+    strips: layer.append("g").attr("class", "seq-strips"),
   };
   const margin = marginLayer.append("g").attr("class", "seq-margin");
 
   function clear() {
-    for (const key of ["genome", "features", "protein", "letters", "labels", "selection", "marks"]) g[key].selectAll("*").remove();
+    for (const key of ["genome", "features", "protein", "letters", "labels", "selection", "marks", "strips"]) g[key].selectAll("*").remove();
     margin.selectAll("*").remove();
   }
 
@@ -105,15 +122,17 @@ export function createSequenceView(layer, marginLayer, prepared) {
    * @param {d3.ScaleLinear} x
    * @param {number} width - plot width (px)
    * @param {number} top - y where the view starts
-   * @param {{sequence: string|null, selectedId: string|null, marks?: object[]}} state
+   * @param {{sequence: string|null, selectedId: string|null, marks?: object[], strips?: object[]}} state
+   *   strips: enabled interval tracks {color, packing, features (this replicon)}
    *   marks: TSS from enabled tracks: {position, strand, region: [start, end] | null, color, selected}
    */
-  function draw(x, width, top, { sequence, selectedId, marks = [] }) {
+  function draw(x, width, top, { sequence, selectedId, marks = [], strips = [] }) {
     const [a, b] = x.domain();
     const pxPerBase = width / (b - a);
     const mode = sequenceMode(pxPerBase);
     const length = prepared.replicon.length;
-    const height = sequenceHeight(mode, prepared.seqRowCount);
+    const stripsH = stripsHeight(strips);
+    const height = sequenceHeight(mode, prepared.seqRowCount, stripsH);
     g.frame.attr("x1", 0).attr("x2", width).attr("y1", top + 0.5).attr("y2", top + 0.5);
 
     if (mode === "hidden") {
@@ -132,7 +151,8 @@ export function createSequenceView(layer, marginLayer, prepared) {
     const inset = mode === "letters" ? 0.5 : 0;
     const yPlus = top + s.top;
     const yMinus = yPlus + s.genome;
-    const yRows = yMinus + s.genome + s.gap;
+    const yStrips = yMinus + s.genome + s.gap;
+    const yRows = yStrips + stripsH;
     const rowY = (r) => yRows + r * (s.label + s.nt + s.aa + s.rowGap);
 
     margin.selectAll("*").remove();
@@ -142,7 +162,7 @@ export function createSequenceView(layer, marginLayer, prepared) {
     // ---- Genome rows: one path per colour and strand (cheap at any zoom).
     if (!sequence) {
       g.hint.attr("display", null).attr("x", 8).attr("y", yPlus + s.genome).text("Loading sequence…");
-      for (const key of ["genome", "features", "protein", "letters", "labels", "selection", "marks"]) g[key].selectAll("*").remove();
+      for (const key of ["genome", "features", "protein", "letters", "labels", "selection", "marks", "strips"]) g[key].selectAll("*").remove();
       return { height, mode };
     }
     g.hint.attr("display", "none");
@@ -255,6 +275,38 @@ export function createSequenceView(layer, marginLayer, prepared) {
       .attr("height", (d) => d.h)
       .style("fill", (d) => (d.cls === "seq-mark-region" ? d.color : "none"))
       .style("stroke", (d) => (d.cls === "seq-mark-region" ? "none" : d.color));
+
+    // ---- Interval strips: one thin bar per visible interval, over its bases.
+    const stripBars = [];
+    let sy = yStrips + STRIP_PAD;
+    for (const st of strips) {
+      const c = st.packing.count;
+      for (const f of st.features) {
+        if (f.end < from || f.start > to) continue;
+        const r = st.packing.rows.get(f.id) ?? 0;
+        const row = f.strand === 1 ? c[1] - 1 - r : f.strand === -1 ? c[1] + c[0] + r : c[1] + r;
+        const x0 = x(Math.max(f.start, from) - 1);
+        const x1 = x(Math.min(f.end, to));
+        const p = f.phases ?? [];
+        stripBars.push({
+          k: f.id, f, x: x0, w: Math.max(x1 - x0, 1), y: sy + row * STRIP_ROW, color: st.color,
+          light: p.length === 1 && p[0] === "exp", outline: p.length === 1 && p[0] === "stat", selected: f.id === selectedId,
+        });
+      }
+      sy += Math.max(stripRows(st), 1) * STRIP_ROW + STRIP_PAD;
+    }
+    g.strips
+      .selectAll("rect")
+      .data(stripBars, (d) => d.k)
+      .join("rect")
+      .attr("class", (d) => `seq-interval${d.selected ? " is-selected" : ""}`)
+      .attr("x", (d) => d.x)
+      .attr("width", (d) => d.w)
+      .attr("y", (d) => d.y)
+      .attr("height", STRIP_BAR)
+      .style("fill", (d) => (d.outline ? "#ffffff" : d.color))
+      .style("fill-opacity", (d) => (d.light ? 0.45 : 1))
+      .style("stroke", (d) => (d.selected ? null : d.outline ? d.color : "none"));
 
     // ---- Selected feature: outline over its parts (and protein row).
     const sel = selectedId ? feats.find((f) => f.id === selectedId) : null;

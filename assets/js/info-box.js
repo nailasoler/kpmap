@@ -156,8 +156,8 @@ function render(box, meta, annotationId) {
     meta.tracks?.length
       ? item(
           "Tracks",
-          meta.tracks.map((t) => `${t.label} · ${formatInt(t.count)}`).join("; "),
-          meta.tracks.map((t) => `${t.label}: doi ${t.doi}`).join("\n"),
+          tracksSummary(meta.tracks),
+          meta.tracks.map((t) => `${t.label} · ${formatInt(t.count)}: doi ${t.doi}`).join("\n"),
           true,
         )
       : null,
@@ -214,4 +214,16 @@ export async function renderInfoBox(box, dataset) {
     box.setAttribute("aria-busy", "false");
     box.replaceChildren(el("p", { class: "info-status is-error", text: `Genome information for ${dataset.accession} could not be loaded.` }));
   }
+}
+
+/** "Kim 2012: TSS (Kim 2012) · 3,143; Seo 2012: 7 tracks" (one entry per source). */
+function tracksSummary(tracks) {
+  const by = new Map();
+  for (const t of tracks) {
+    if (!by.has(t.study)) by.set(t.study, []);
+    by.get(t.study).push(t);
+  }
+  return [...by.values()]
+    .map((ts) => `${ts[0].short ?? ts[0].study}: ${ts.length === 1 ? `${ts[0].label} · ${formatInt(ts[0].count)}` : `${ts.length} tracks`}`)
+    .join("; ");
 }

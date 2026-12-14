@@ -3,6 +3,7 @@
 // pointer-events: none (it never blocks dragging), kept inside the viewport.
 
 import { featureName, formatInt, repliconLabel } from "./format.js";
+import { intervalText, isEmptyCell, phaseText, reportedRows, trackFeatureTitle } from "./track-format.js";
 
 const SHOW_DELAY_MS = 250;
 const MAX_VALUE = 140; // characters per value before truncation
@@ -36,8 +37,53 @@ export function trackLinkText(link) {
   return `${link.classes.join(" + ")}${name ? ` → ${name}` : ""}${utr}`;
 }
 
+/** Tooltip content for an interval-track feature (e.g. an RTS or a binding site). */
+function intervalTooltipContent(f, replicon, annotationId) {
+  const box = document.createElement("div");
+  const head = document.createElement("div");
+  head.className = "tip-head";
+  const name = document.createElement("strong");
+  name.textContent = trackFeatureTitle(f);
+  const badge = document.createElement("span");
+  badge.className = "tip-badge is-track";
+  badge.textContent = f.track.label;
+  head.append(name, badge);
+  box.append(head);
+  const table = document.createElement("table");
+  table.className = "tip-table";
+  const d = f.derived ?? {};
+  row(table, "replicon", replicon ? `${repliconLabel(replicon)} (${replicon.id})` : f.replicon);
+  row(table, "location", `${intervalText(f)} · ${formatInt(f.end - f.start + 1)} bp`);
+  row(table, "phase", phaseText(f));
+  if (f.score != null) row(table, f.track.score_label ?? "score", String(f.score));
+  const link = d.links?.[annotationId] ?? Object.values(d.links ?? {})[0];
+  if (link) {
+    const n = link.same_strand?.length ?? 0;
+    const o = link.opposite_strand?.length ?? 0;
+    row(table, "current genes", `${n} on the same strand, ${o} on the opposite strand`, "is-xref");
+    if (link.current_cds) row(table, "current CDS", link.current_cds[1] ? `${link.current_cds[0]} (${link.current_cds[1]})` : link.current_cds[0], "is-xref");
+  }
+  if (d.tss_s2?.length) row(table, "TSSs (S2)", d.tss_s2.map(formatInt).join(", "));
+  if (d.fits_genome !== undefined) row(table, "genome check", d.fits_genome ? `fits (start ${d.start_codon}, stop ${d.stop_codon})` : `does not fit exactly (${d.length_check})`);
+  if (f.related?.length) {
+    const counts = new Map();
+    for (const r of f.related) counts.set(r.relation, (counts.get(r.relation) ?? 0) + 1);
+    row(table, "linked", [...counts].map(([k, v]) => (v > 1 ? `${v} × ${k}` : k)).join(" · "));
+  }
+  for (const r of reportedRows(f).slice(0, 3)) {
+    for (const [key, value] of r.pairs) {
+      if (isEmptyCell(value)) continue;
+      row(table, `${r.source} ${key}`, value);
+    }
+  }
+  if (f.reported.length > 3) row(table, "…", `${f.reported.length - 3} more source rows in the details panel`);
+  box.append(table);
+  return box;
+}
+
 /** Tooltip content for a track feature (TSS or region). */
 function trackTooltipContent(f, replicon, annotationId) {
+  if (f.track.type === "interval") return intervalTooltipContent(f, replicon, annotationId);
   const box = document.createElement("div");
   const head = document.createElement("div");
   head.className = "tip-head";

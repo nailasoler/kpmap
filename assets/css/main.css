@@ -1252,3 +1252,79 @@ a.sidebar-link:focus-visible {
   margin: 8px 0;
   font-size: 12px;
 }
+
+/* ---------- Interval tracks and track groups (v0.9) ---------- */
+
+.track-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 4px;
+}
+
+.track-group + .track-group {
+  border-top: 1px solid var(--color-border);
+}
+
+.track-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.track-group-name {
+  font-weight: 600;
+}
+
+.track-group-cite {
+  color: var(--color-text-muted);
+}
+
+.track-group-note {
+  font-size: 11px;
+}
+
+.track-feature.is-interval .track-mark {
+  stroke-width: 1;
+}
+
+.track-feature.is-interval:hover .track-mark {
+  stroke: var(--color-text);
+  stroke-width: 1.2;
+}
+
+.track-feature.is-interval.is-selected .track-mark {
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+
+.track-ticks.is-interval {
+  opacity: 0.75;
+}
+
+.seq-interval {
+  stroke-width: 1;
+  cursor: pointer;
+}
+
+.seq-interval.is-selected {
+  stroke: var(--color-text);
+  stroke-width: 1.5;
+}
+
+.related-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.related-list li + li {
+  margin-top: 2px;
+}
+
+.reported-tables {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

@@ -5,7 +5,7 @@
 
 import { loadCatalog, loadGenome, loadSequence, loadTrack } from "./data.js";
 import { renderTracksPanel } from "./tracks-panel.js";
-import { TRACK_COLORS } from "./track-lanes.js";
+import { TRACK_COLORS, packIntervals } from "./track-lanes.js";
 import { downloadText, toFasta } from "./sequence.js";
 import { formatInt, repliconLabel } from "./format.js";
 import { formatSpan } from "./scale.js";
@@ -192,10 +192,11 @@ export function renderGenomeView(main, { params }) {
     ui.map.innerHTML = `<p class="map-status">Loading ${dataset.annotation.label ?? dataset.annotation.id}…</p>`;
     search.refresh();
 
+    setupTracks(dataset, wanted);
     let genome;
-    let loadedTracks;
     try {
-      [genome, loadedTracks] = await Promise.all([loadGenome(dataset), Promise.all((dataset.tracks ?? []).map(loadTrack))]);
+      // The genome and the enabled tracks first; the other tracks load after the map is up.
+      [genome] = await Promise.all([loadGenome(dataset), ...state.tracks.filter((t) => state.enabledTracks.has(t.meta.id)).map(ensureTrack)]);
     } catch (err) {
       console.error(err);
       if (token === state.loadToken) ui.map.innerHTML = `<p class="map-status is-error">The genome map could not be loaded.</p>`;
@@ -204,7 +205,6 @@ export function renderGenomeView(main, { params }) {
     if (token !== state.loadToken || !view.isConnected) return; // superseded
 
     state.genome = genome;
-    setupTracks(loadedTracks, wanted.tracks);
     const selected = wanted.selectedId ? findFeature(wanted.selectedId) : null;
     // No replicon in the URL: open the selected feature's replicon.
     const replicon =
@@ -213,47 +213,94 @@ export function renderGenomeView(main, { params }) {
       genome.replicons[0];
     if (wanted.repliconId && replicon.id !== wanted.repliconId) notice(`Replicon “${wanted.repliconId}” is not in this dataset.`);
 
-    if (selected?.track && !state.enabledTracks.has(selected.track.id)) enableTrack(selected.track.id);
     const onReplicon = selected && selected.replicon === replicon.id ? selected : null;
     let win = clampWindow(wanted.start, wanted.end, replicon.length);
     if (!win && onReplicon) win = windowFor(onReplicon, replicon.length);
     showReplicon(replicon.id, win, onReplicon ? onReplicon.id : null);
     syncUrl(true);
 
-    // Search index: once per dataset, after the map is up.
+    // Search index: once per dataset, after the map is up; track features once all tracks are loaded.
     setTimeout(() => {
       if (token !== state.loadToken) return;
       if (!indexCache.has(dataset.id)) indexCache.set(dataset.id, buildIndex(genome));
       state.index = indexCache.get(dataset.id);
-      state.trackIndex = state.tracks.length ? buildTrackIndex(state.tracks) : null;
       search.refresh();
+      if (!state.tracks.length) return;
+      Promise.all(state.tracks.map(ensureTrack))
+        .then(() => {
+          if (token !== state.loadToken) return;
+          state.trackIndex = buildTrackIndex(state.tracks);
+          search.refresh();
+        })
+        .catch((err) => console.error(err));
     }, 0);
   }
 
   // ---- Tracks -------------------------------------------------------------
-  function setupTracks(loaded, wantedParam) {
-    state.tracks = loaded.map((t, i) => {
-      const meta = t.features[0]?.track ?? { ...(state.dataset.tracks?.[i] ?? {}) };
-      meta.color = TRACK_COLORS[i % TRACK_COLORS.length];
-      const maxScore = t.features.reduce((m, f) => Math.max(m, f.score ?? 0), 0);
-      return { meta, features: t.features, color: meta.color, maxScore };
+  // state.tracks: one entry per track of the dataset, in catalog order:
+  //   {meta (catalog summary, then the loaded track info), color, features (null until loaded), maxScore, byReplicon}
+  function setupTracks(dataset, wanted) {
+    state.tracks = (dataset.tracks ?? []).map((m, i) => {
+      const color = TRACK_COLORS[i % TRACK_COLORS.length];
+      return { meta: { ...m, color }, color, features: null, maxScore: 0, byReplicon: new Map(), promise: null };
     });
-    state.trackById = new Map(state.tracks.flatMap((t) => t.features.map((f) => [f.id, f])));
+    state.trackById = new Map();
     const ids = new Set(state.tracks.map((t) => t.meta.id));
-    if (wantedParam === "none") state.enabledTracks = new Set();
-    else if (wantedParam) state.enabledTracks = new Set(wantedParam.split(",").filter((id) => ids.has(id)));
+    const param = wanted.tracks;
+    if (param === "none") state.enabledTracks = new Set();
+    else if (param) state.enabledTracks = new Set(param.split(",").filter((id) => ids.has(id)));
     else state.enabledTracks = new Set(state.tracks.filter((t) => t.meta.default_on).map((t) => t.meta.id));
+    // A selected track feature in the URL turns its track on.
+    const owner = wanted.selectedId ? trackOf(wanted.selectedId) : null;
+    if (owner) state.enabledTracks.add(owner.meta.id);
+    renderTracks();
+  }
+
+  function renderTracks() {
     renderTracksPanel(ui.tracks, state.tracks, state.enabledTracks, (id, on) => toggleTrack(id, on));
+  }
+
+  /** The track a feature id belongs to ("<track_id>-00012"). */
+  function trackOf(featureId) {
+    return state.tracks.find((t) => featureId.startsWith(`${t.meta.id}-`)) ?? null;
+  }
+
+  /** Load a track once; features get indexed by id. */
+  function ensureTrack(t) {
+    if (t.features) return Promise.resolve(t);
+    t.promise ??= loadTrack(t.meta).then((track) => {
+      const info = track.info;
+      info.color = t.color;
+      t.meta = info;
+      t.features = track.features;
+      t.maxScore = track.features.reduce((m, f) => Math.max(m, f.score ?? 0), 0);
+      for (const f of track.features) state.trackById.set(f.id, f);
+      return t;
+    });
+    return t.promise;
   }
 
   function enableTrack(id) {
     state.enabledTracks.add(id);
-    renderTracksPanel(ui.tracks, state.tracks, state.enabledTracks, (tid, on) => toggleTrack(tid, on));
+    renderTracks();
   }
 
-  function toggleTrack(id, on) {
+  async function toggleTrack(id, on) {
+    const token = state.loadToken;
+    const t = state.tracks.find((x) => x.meta.id === id);
     if (on) state.enabledTracks.add(id);
     else state.enabledTracks.delete(id);
+    syncUrl(true);
+    if (on && t && !t.features) {
+      try {
+        await ensureTrack(t);
+      } catch (err) {
+        console.error(err);
+        notice(`The track “${t.meta.label}” could not be loaded.`);
+        return;
+      }
+      if (token !== state.loadToken || !state.enabledTracks.has(id)) return;
+    }
     let selected = state.selectedId;
     const sel = selected ? findFeature(selected) : null;
     if (sel?.track && !state.enabledTracks.has(sel.track.id)) selected = null;
@@ -261,15 +308,29 @@ export function renderGenomeView(main, { params }) {
     syncUrl(true);
   }
 
-  /** Enabled tracks, restricted to one replicon, for the map. */
+  /** Enabled (and loaded) tracks, restricted to one replicon, for the map; interval rows packed once per replicon. */
   function tracksFor(repliconId) {
     return state.tracks
-      .filter((t) => state.enabledTracks.has(t.meta.id))
+      .filter((t) => state.enabledTracks.has(t.meta.id) && t.features)
       .map((t) => {
-        const features = t.features.filter((f) => f.replicon === repliconId);
-        const maxLength = features.reduce((m, f) => Math.max(m, f.end - f.start + 1, f.derived?.region ? f.derived.region[1] - f.derived.region[0] + 1 : 0), 1);
-        return { meta: t.meta, features, maxLength, maxScore: t.maxScore, color: t.color };
+        if (!t.byReplicon.has(repliconId)) {
+          const features = t.features.filter((f) => f.replicon === repliconId);
+          const maxLength = features.reduce((m, f) => Math.max(m, f.end - f.start + 1, f.derived?.region ? f.derived.region[1] - f.derived.region[0] + 1 : 0), 1);
+          const packing = t.meta.type === "interval" ? packIntervals(features) : null;
+          t.byReplicon.set(repliconId, { features, maxLength, packing });
+        }
+        const r = t.byReplicon.get(repliconId);
+        return { meta: t.meta, features: r.features, maxLength: r.maxLength, packing: r.packing, maxScore: t.maxScore, color: t.color };
       });
+  }
+
+  /** Select a feature of any track (loading and turning on its track first). */
+  async function showTrackFeature(trackId, id) {
+    const t = state.tracks.find((x) => x.meta.id === trackId) ?? trackOf(id);
+    if (!t) return;
+    await ensureTrack(t);
+    const f = findFeature(id);
+    if (f) showFeature(f);
   }
 
   /** A genome feature or a track feature by id. */
@@ -292,6 +353,34 @@ export function renderGenomeView(main, { params }) {
     const s = Math.max(1, Math.min(start, end));
     const e = Math.min(length, Math.max(start, end));
     return e > s ? [s, e] : null;
+  }
+
+  /** Same dataset, new URL: tracks, replicon, window, selection (loads newly enabled tracks first). */
+  async function applyRoute(next) {
+    const token = state.loadToken;
+    let rebuild = false;
+    if (state.tracks.length && next.tracks !== undefined) {
+      const ids = new Set(state.tracks.map((t) => t.meta.id));
+      const want = next.tracks === "none" || !next.tracks ? [] : next.tracks.split(",").filter((id) => ids.has(id));
+      const owner = next.feature ? trackOf(next.feature) : null;
+      if (owner && !want.includes(owner.meta.id)) want.push(owner.meta.id);
+      if ([...want].sort().join(",") !== [...state.enabledTracks].sort().join(",")) {
+        state.enabledTracks = new Set(want);
+        renderTracks();
+        rebuild = true;
+      }
+    }
+    await Promise.all(state.tracks.filter((t) => state.enabledTracks.has(t.meta.id)).map(ensureTrack));
+    if (token !== state.loadToken) return;
+    const replicon = state.genome.replicons.find((r) => r.id === (next.replicon ?? state.repliconId));
+    const win = replicon ? clampWindow(intParam(next.start), intParam(next.end), replicon.length) : null;
+    if (replicon && (rebuild || replicon.id !== state.repliconId)) {
+      const keepWin = win ?? (replicon.id === state.repliconId && state.window ? [state.window.start, state.window.end] : null);
+      showReplicon(replicon.id, keepWin, next.feature || null);
+    } else if (win) state.map?.goTo(win[0], win[1]);
+    if ((next.feature || null) !== state.selectedId) {
+      select(next.feature ? findFeature(next.feature) : null);
+    }
   }
 
   // ---- Replicon + map ----------------------------------------------------
@@ -386,6 +475,8 @@ export function renderGenomeView(main, { params }) {
         const gene = state.genome.features.find((f) => f.id === id);
         if (gene) showFeature(gene);
       },
+      onSelectTrackFeature: (trackId, id) => showTrackFeature(trackId, id).catch((err) => console.error(err)),
+      findFeature: (id) => state.trackById.get(id) ?? null,
     });
   }
 
@@ -443,25 +534,7 @@ export function renderGenomeView(main, { params }) {
         return;
       }
       if (!state.genome) return;
-      let rebuild = false;
-      if (state.tracks.length && next.tracks !== undefined) {
-        const ids = new Set(state.tracks.map((t) => t.meta.id));
-        const want = next.tracks === "none" || !next.tracks ? [] : next.tracks.split(",").filter((id) => ids.has(id));
-        if ([...want].sort().join(",") !== [...state.enabledTracks].sort().join(",")) {
-          state.enabledTracks = new Set(want);
-          renderTracksPanel(ui.tracks, state.tracks, state.enabledTracks, (id, on) => toggleTrack(id, on));
-          rebuild = true;
-        }
-      }
-      const replicon = state.genome.replicons.find((r) => r.id === (next.replicon ?? state.repliconId));
-      const win = replicon ? clampWindow(intParam(next.start), intParam(next.end), replicon.length) : null;
-      if (replicon && (rebuild || replicon.id !== state.repliconId)) {
-        const keepWin = win ?? (replicon.id === state.repliconId && state.window ? [state.window.start, state.window.end] : null);
-        showReplicon(replicon.id, keepWin, next.feature || null);
-      } else if (win) state.map?.goTo(win[0], win[1]);
-      if ((next.feature || null) !== state.selectedId) {
-        select(next.feature ? findFeature(next.feature) : null);
-      }
+      applyRoute(next).catch((err) => console.error(err));
     },
   };
 }

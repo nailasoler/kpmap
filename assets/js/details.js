@@ -6,6 +6,7 @@
 import { loadSequence } from "./data.js";
 import { featureName, formatInt, repliconLabel } from "./format.js";
 import { trackLinkText } from "./tooltip.js";
+import { phaseText, reportedRows, trackFeatureTitle } from "./track-format.js";
 import {
   ambiguousCount, copyText, downloadText, fastaFileName, fastaHeader, featureSequence, toFasta, wrap,
 } from "./sequence.js";
@@ -204,6 +205,133 @@ function renderTrackDetails(container, f, { genome, dataset, onClear, onSelectGe
   }
 }
 
+const MAX_LISTED = 12;
+
+/** Buttons for a list of current genes (by id), at most MAX_LISTED. */
+function geneButtons(ids, genome, onSelectGene) {
+  const frag = document.createDocumentFragment();
+  ids.slice(0, MAX_LISTED).forEach((id, i) => {
+    const g = genome.features.find((x) => x.id === id);
+    const b = el("button", "tool-button is-text details-goto", g ? featureName(g) : id);
+    b.type = "button";
+    b.title = g ? `${g.locus_tag ?? g.id}${g.product ? ` · ${g.product}` : ""}` : id;
+    b.addEventListener("click", () => onSelectGene?.(id));
+    if (i) frag.append(" ");
+    frag.append(b);
+  });
+  if (ids.length > MAX_LISTED) frag.append(` … and ${ids.length - MAX_LISTED} more`);
+  return frag;
+}
+
+/** Details for an interval-track feature (e.g. an RTS, a binding site, an sRNA). */
+function renderIntervalDetails(container, f, { genome, dataset, onClear, onSelectGene, onSelectTrackFeature, findFeature }) {
+  const token = ++renderToken;
+  const replicon = genome.replicons.find((r) => r.id === f.replicon);
+  const t = f.track;
+  const d = f.derived ?? {};
+  const strand = f.strand === 1 ? "+" : f.strand === -1 ? "−" : "·";
+
+  const head = el("div", "details-head");
+  head.append(el("h2", "details-title", trackFeatureTitle(f)));
+  head.append(el("span", "tip-badge is-track", t.label));
+  if (f.phases?.length) head.append(el("span", "tip-badge", phaseText(f)));
+  if (d.fits_genome === false) head.append(el("span", "tip-badge is-flag", "does not fit exactly"));
+  const clear = el("button", "tool-button is-text details-clear", "Clear selection (Esc)");
+  clear.type = "button";
+  clear.addEventListener("click", onClear);
+  head.append(clear);
+
+  const dl = el("dl", "details-grid");
+  const study = document.createDocumentFragment();
+  study.append(`${t.study?.citation ?? t.short ?? ""} `, link(`https://doi.org/${t.study?.doi ?? t.doi}`, `doi:${t.study?.doi ?? t.doi}`));
+  summaryRow(dl, "Study", study);
+  if (t.study?.method) summaryRow(dl, "Method", t.study.method);
+  if (t.study?.condition) summaryRow(dl, "Condition", t.study.condition);
+  if (t.study?.genome_reference) summaryRow(dl, "Reference used", t.study.genome_reference);
+  const loc = document.createDocumentFragment();
+  loc.append(`${repliconLabel(replicon)} (`, link(`${NCBI}/nuccore/${encodeURIComponent(replicon.id)}`, replicon.id), `): ${formatInt(f.start)}–${formatInt(f.end)} (${strand})`);
+  summaryRow(dl, "Location", loc);
+  summaryRow(dl, "Length", `${formatInt(f.end - f.start + 1)} bp`);
+  summaryRow(dl, "Phase", phaseText(f));
+  if (f.score != null) summaryRow(dl, t.score_label ?? "Score", String(f.score));
+  if (d.tss_s2?.length) summaryRow(dl, "TSSs (S2)", d.tss_s2.map(formatInt).join(", "));
+  if (d.relative_position_check) summaryRow(dl, "Position check", d.relative_position_check === "match" ? "Start/End relative to the RTS give the genomic position" : d.relative_position_check);
+  if (d.fits_genome !== undefined) {
+    summaryRow(dl, "Genome check", `${d.fits_genome ? "fits" : "does not fit exactly"}: start codon ${d.start_codon}, ${d.stop_codon ? `stop ${d.stop_codon}` : "no stop at the end"}, ${d.length_check}`);
+    summaryRow(dl, "Strand vs its RTS", d.strand_vs_rts);
+  }
+  if (d.pairs) summaryRow(dl, "Pairs in S5", String(d.pairs));
+  if (d.rts_note) summaryRow(dl, "Note", d.rts_note);
+  if (d.id_correction) summaryRow(dl, "Id correction", d.id_correction);
+
+  const ann = dataset.annotation.id;
+  const linkInfo = d.links?.[ann];
+  if (linkInfo) {
+    const label = dataset.annotation.label ?? ann;
+    if (linkInfo.current_cds) {
+      const [verdict, id] = linkInfo.current_cds;
+      summaryRow(dl, `Current CDS (${label})`, id ? (() => { const fr = document.createDocumentFragment(); fr.append(`${verdict}: `, geneButtons([id], genome, onSelectGene)); return fr; })() : verdict);
+    }
+    summaryRow(dl, `Genes, same strand (${label})`, linkInfo.same_strand?.length ? geneButtons(linkInfo.same_strand, genome, onSelectGene) : "none");
+    summaryRow(dl, `Genes, opposite strand (${label})`, linkInfo.opposite_strand?.length ? geneButtons(linkInfo.opposite_strand, genome, onSelectGene) : "none");
+  }
+  if (f.related?.length) {
+    const list = el("ul", "related-list");
+    f.related.slice(0, 40).forEach((r) => {
+      const li = el("li");
+      const other = findFeature?.(r.id);
+      const b = el("button", "tool-button is-text details-goto related-goto", other ? trackFeatureTitle(other) : r.id);
+      b.type = "button";
+      b.dataset.feature = r.id;
+      b.addEventListener("click", () => onSelectTrackFeature?.(r.track, r.id));
+      li.append(`${r.relation}: `, b);
+      list.append(li);
+    });
+    if (f.related.length > 40) list.append(el("li", "muted", `… and ${f.related.length - 40} more`));
+    summaryRow(dl, "Linked features", list);
+  }
+
+  const tables = el("div", "reported-tables");
+  for (const r of reportedRows(f)) {
+    const table = el("table", "qual-table");
+    const src = t.sources?.[r.source];
+    table.append(el("caption", null, `As reported: ${r.title}${src?.label ? ` · ${src.label}` : ""}`));
+    for (const [key, value] of r.pairs) {
+      const tr = el("tr");
+      tr.append(el("th", null, key), el("td", null, value === null || value === undefined ? "—" : String(value)));
+      table.append(tr);
+    }
+    tables.append(table);
+  }
+  const rules = Object.entries(t.derived_rules ?? {}).map(([k, v]) => `${k}: ${v}`).join(" · ");
+  const seqs = el("div", "details-seqs");
+  container.replaceChildren(head, dl, tables, el("p", "muted rules-note", `Derived by the KpMap build: ${rules}`), seqs);
+
+  if (f.end - f.start + 1 > 100000) {
+    seqs.append(el("p", "muted", "Interval longer than 100 kb: use the replicon FASTA download."));
+    return;
+  }
+  seqs.append(el("p", "muted", "Loading sequence…"));
+  loadSequence(dataset, replicon.seq_file).then((repliconSeq) => {
+    if (token !== renderToken) return;
+    const seq = featureSequence(repliconSeq, [[f.start, f.end]], f.strand === -1 ? -1 : 1);
+    const where = `[${replicon.id}:${f.start}-${f.end}(${f.strand === -1 ? "-" : "+"})]`;
+    const blocks = [sequenceBlock({
+      title: "Nucleotide sequence",
+      info: `${formatInt(seq.length)} nt${f.strand === -1 ? " · reverse complement (− strand)" : ""}`,
+      seq, header: `>${f.id} ${f.name ?? ""} ${t.label} ${where}`.replace(/\s+/g, " "), filename: fastaFileName({ id: f.id }, "fna"), kind: "nt",
+    })];
+    if (d.peptide) {
+      blocks.push(sequenceBlock({
+        title: "Peptide (translation of the interval)",
+        info: `${formatInt(d.peptide.length)} aa · table 11, computed by KpMap`,
+        seq: d.peptide, header: `>${f.id} ${f.name ?? ""} ${t.label} ${where}`.replace(/\s+/g, " "), filename: fastaFileName({ id: f.id }, "faa"), kind: "aa",
+      }));
+    }
+    seqs.replaceChildren(...blocks);
+  });
+}
+
 /**
  * Render the details panel.
  * @param {HTMLElement} container
@@ -211,6 +339,7 @@ function renderTrackDetails(container, f, { genome, dataset, onClear, onSelectGe
  * @param {{genome: object, dataset: object, onClear: () => void, onSelectGene?: (id: string) => void}} ctx
  */
 export function renderDetails(container, feature, ctx) {
+  if (feature?.track?.type === "interval") return renderIntervalDetails(container, feature, ctx);
   if (feature?.track) return renderTrackDetails(container, feature, ctx);
   const { genome, dataset, onClear } = ctx;
   const token = ++renderToken;
