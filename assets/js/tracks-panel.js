@@ -4,6 +4,7 @@
 // it is drawn. Hidden when the dataset has no tracks.
 
 import { formatInt } from "./format.js";
+import { replicateText, sourceNote } from "./track-format.js";
 
 const PHASES = "solid: both phases · light: exponential only · outline: stationary only";
 
@@ -11,6 +12,9 @@ function describe(t) {
   if (t.type === "tss") {
     const region = t.region ? `, faint bar over ${t.region.label ?? `${t.region.from}..${t.region.to}`}` : "";
     return `bent arrow at +1 pointing in the transcription direction (+ strand above, − below); height ∝ log(${t.score_label ?? "score"})${region}`;
+  }
+  if (t.kind === "peak") {
+    return "bars: peak intervals with a tick at the summit; height ∝ fold enrichment";
   }
   if (t.type === "interval") {
     const what = {
@@ -74,7 +78,22 @@ export function renderTracksPanel(container, tracks, enabled, onToggle) {
       head.append(cite);
     }
     if (m.doi) head.append(link(`https://doi.org/${m.doi}`, "doi", `${m.study_label ?? m.short}: doi ${m.doi}`));
+    else if (m.study?.url) head.append(link(m.study.url, m.study.accession ?? "source", m.study.citation ?? ""));
+    if (m.study?.unpublished) {
+      const flag = document.createElement("span");
+      flag.className = "track-group-flag";
+      flag.textContent = "unpublished";
+      flag.title = m.study.status_note ?? "Unpublished dataset";
+      head.append(flag);
+    }
     group.append(head);
+    const note = sourceNote(m);
+    if (note) {
+      const p = document.createElement("div");
+      p.className = "track-legend track-group-note";
+      p.textContent = note;
+      group.append(p);
+    }
     if (members.some((t) => t.meta.type === "interval")) {
       const note = document.createElement("div");
       note.className = "track-legend track-group-note";
@@ -104,6 +123,16 @@ export function renderTracksPanel(container, tracks, enabled, onToggle) {
       const row = document.createElement("div");
       row.className = "track-row";
       row.append(label, legend);
+      // Peak tracks: replicate agreement per condition, low agreement flagged.
+      for (const [name, cond] of Object.entries(meta.conditions ?? {})) {
+        const r = cond.coverage_correlation_between_replicates;
+        const chip = document.createElement("span");
+        chip.className = `track-condition${r !== null && r !== undefined && r < 0.3 ? " is-low" : ""}`;
+        chip.textContent = `${meta.phases?.[name] ?? name}: ${formatInt(cond.kept)} peaks · ${replicateText(cond) ?? "replicates not compared"}`;
+        chip.title = `${cond.peaks_per_replicate?.join(" and ")} peaks per replicate; kept when both agree`
+          + (r < 0.3 ? " — low replicate agreement, read these peaks with care" : "");
+        row.append(chip);
+      }
       group.append(row);
     }
     container.append(group);

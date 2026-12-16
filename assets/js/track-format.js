@@ -57,5 +57,42 @@ export function reportedTexts(f) {
   return out;
 }
 
+/** Phase label of one condition key ("exp" -> "exponential phase"). */
+export function phaseLabel(track, phase) {
+  return track?.phases?.[phase] ?? phase;
+}
+
+/** The condition block (replicate stats) of a peak feature, if the track has one. */
+export function conditionOf(f) {
+  const byName = f.track?.conditions ?? null;
+  if (!byName) return null;
+  const phase = f.phases?.[0];
+  return byName[phase] ?? byName[phaseLabel(f.track, phase)] ?? null;
+}
+
+/** "r = 0.18 (low agreement)" for a condition, or null. */
+export function replicateText(cond) {
+  if (!cond) return null;
+  const r = cond.coverage_correlation_between_replicates;
+  if (r === null || r === undefined) return null;
+  return `r = ${r}${r < 0.3 ? " (low agreement)" : ""}`;
+}
+
+/** True when a feature's condition has weak replicate agreement. */
+export function isLowConfidence(f) {
+  if (f.derived?.confidence === "low") return true;
+  const r = conditionOf(f)?.coverage_correlation_between_replicates;
+  return r !== null && r !== undefined && r < 0.3;
+}
+
+/** One short line naming the source of a track, with its status when unpublished. */
+export function sourceNote(meta) {
+  const st = meta?.study;
+  if (!st) return null;
+  if (st.status_note) return st.status_note;
+  if (st.unpublished) return `Unpublished${st.accession ? ` (${st.accession})` : ""}`;
+  return null;
+}
+
 /** Empty cell? ("-" is how the Seo tables mark a missing value). */
 export const isEmptyCell = (v) => v === null || v === undefined || v === "" || v === "-";

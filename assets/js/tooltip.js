@@ -3,7 +3,7 @@
 // pointer-events: none (it never blocks dragging), kept inside the viewport.
 
 import { featureName, formatInt, repliconLabel } from "./format.js";
-import { intervalText, isEmptyCell, phaseText, reportedRows, trackFeatureTitle } from "./track-format.js";
+import { conditionOf, intervalText, isEmptyCell, isLowConfidence, phaseText, replicateText, reportedRows, sourceNote, trackFeatureTitle } from "./track-format.js";
 
 const SHOW_DELAY_MS = 250;
 const MAX_VALUE = 140; // characters per value before truncation
@@ -48,13 +48,28 @@ function intervalTooltipContent(f, replicon, annotationId) {
   badge.className = "tip-badge is-track";
   badge.textContent = f.track.label;
   head.append(name, badge);
+  if (isLowConfidence(f)) {
+    const low = document.createElement("span");
+    low.className = "tip-badge is-flag";
+    low.textContent = "low confidence";
+    head.append(low);
+  }
   box.append(head);
   const table = document.createElement("table");
   table.className = "tip-table";
   const d = f.derived ?? {};
+  const cond = conditionOf(f);
   row(table, "replicon", replicon ? `${repliconLabel(replicon)} (${replicon.id})` : f.replicon);
+  if (d.summit != null) row(table, "summit", formatInt(d.summit));
   row(table, "location", `${intervalText(f)} · ${formatInt(f.end - f.start + 1)} bp`);
   row(table, "phase", phaseText(f));
+  if (d.replicates) {
+    row(table, "replicates", d.replicates.map((r) => `${r.sample} fold ${r.fold}, q ${r.q}`).join(" · "));
+    row(table, "summits apart", `${formatInt(d.summit_distance_between_replicates)} bp`);
+  }
+  if (cond) row(table, "replicate agreement", `${replicateText(cond)} (coverage, ${f.track.label.split(" ")[0]} ${phaseText(f)})`, isLowConfidence(f) ? "is-flag" : null);
+  if (d.called_by) row(table, "peaks", `called by ${d.called_by}`);
+  if (sourceNote(f.track)) row(table, "source", sourceNote(f.track));
   if (f.score != null) row(table, f.track.score_label ?? "score", String(f.score));
   const link = d.links?.[annotationId] ?? Object.values(d.links ?? {})[0];
   if (link) {

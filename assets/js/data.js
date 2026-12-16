@@ -67,6 +67,7 @@ export function loadTrack(trackMeta) {
       sources: track.sources, // interval tracks: {S1: {file, sheet, label, header}}
       phases: track.phases, // interval tracks: {exp: "exponential phase", ...}
       stranded: track.stranded,
+      conditions: track.conditions, // peak tracks: per-phase replicate stats
     };
     for (const f of track.features) Object.defineProperty(f, "track", { value: info, enumerable: false });
     track.info = info;

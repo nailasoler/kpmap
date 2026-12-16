@@ -6,7 +6,7 @@
 import { loadSequence } from "./data.js";
 import { featureName, formatInt, repliconLabel } from "./format.js";
 import { trackLinkText } from "./tooltip.js";
-import { phaseText, reportedRows, trackFeatureTitle } from "./track-format.js";
+import { conditionOf, isLowConfidence, phaseText, replicateText, reportedRows, sourceNote, trackFeatureTitle } from "./track-format.js";
 import {
   ambiguousCount, copyText, downloadText, fastaFileName, fastaHeader, featureSequence, toFasta, wrap,
 } from "./sequence.js";
@@ -236,24 +236,63 @@ function renderIntervalDetails(container, f, { genome, dataset, onClear, onSelec
   head.append(el("span", "tip-badge is-track", t.label));
   if (f.phases?.length) head.append(el("span", "tip-badge", phaseText(f)));
   if (d.fits_genome === false) head.append(el("span", "tip-badge is-flag", "does not fit exactly"));
+  if (isLowConfidence(f)) head.append(el("span", "tip-badge is-flag", "low confidence"));
   const clear = el("button", "tool-button is-text details-clear", "Clear selection (Esc)");
   clear.type = "button";
   clear.addEventListener("click", onClear);
   head.append(clear);
 
   const dl = el("dl", "details-grid");
+  const st = t.study ?? {};
   const study = document.createDocumentFragment();
-  study.append(`${t.study?.citation ?? t.short ?? ""} `, link(`https://doi.org/${t.study?.doi ?? t.doi}`, `doi:${t.study?.doi ?? t.doi}`));
+  study.append(`${st.citation ?? t.short ?? ""} `);
+  const doi = st.doi ?? t.doi;
+  if (doi) study.append(link(`https://doi.org/${doi}`, `doi:${doi}`));
+  else if (st.url) study.append(link(st.url, st.accession ?? "source"));
   summaryRow(dl, "Study", study);
-  if (t.study?.method) summaryRow(dl, "Method", t.study.method);
-  if (t.study?.condition) summaryRow(dl, "Condition", t.study.condition);
-  if (t.study?.genome_reference) summaryRow(dl, "Reference used", t.study.genome_reference);
+  if (sourceNote(t)) summaryRow(dl, "Status", sourceNote(t));
+  if (st.method) summaryRow(dl, "Method", st.method);
+  if (st.condition) summaryRow(dl, "Condition", st.condition);
+  if (st.genome_reference) summaryRow(dl, "Reference used", st.genome_reference);
+  if (st.peaks) {
+    summaryRow(dl, "Peaks", `${st.peaks}${st.peak_caller ? ` · ${st.peak_caller}` : ""}`);
+    if (st.peak_command) summaryRow(dl, "Peak caller command", st.peak_command);
+    if (st.thresholds) {
+      summaryRow(dl, "Thresholds", `fold ≥ ${st.thresholds.min_fold_both} and q ≤ ${st.thresholds.max_q_both} in both `
+        + `replicates, summits within ${st.thresholds.max_summit_distance} bp`);
+    }
+    if (st.peak_method?.reads) summaryRow(dl, "Reads", st.peak_method.reads);
+  }
   const loc = document.createDocumentFragment();
   loc.append(`${repliconLabel(replicon)} (`, link(`${NCBI}/nuccore/${encodeURIComponent(replicon.id)}`, replicon.id), `): ${formatInt(f.start)}–${formatInt(f.end)} (${strand})`);
   summaryRow(dl, "Location", loc);
   summaryRow(dl, "Length", `${formatInt(f.end - f.start + 1)} bp`);
   summaryRow(dl, "Phase", phaseText(f));
+  if (d.summit != null) summaryRow(dl, "Summit", formatInt(d.summit));
   if (f.score != null) summaryRow(dl, t.score_label ?? "Score", String(f.score));
+  if (d.replicates) {
+    const table = el("table", "qual-table is-inline");
+    const head2 = el("tr");
+    head2.append(el("th", null, "replicate"), el("th", null, "summit"), el("th", null, "peak"), el("th", null, "fold"), el("th", null, "q"));
+    table.append(head2);
+    for (const r of d.replicates) {
+      const tr = el("tr");
+      tr.append(el("td", null, `${r.replicate} · ${r.sample}`), el("td", null, formatInt(r.summit)),
+        el("td", null, `${formatInt(r.start)}–${formatInt(r.end)}`), el("td", null, String(r.fold)), el("td", null, String(r.q)));
+      table.append(tr);
+    }
+    summaryRow(dl, "Replicate support", table);
+    summaryRow(dl, "Summits apart", `${formatInt(d.summit_distance_between_replicates)} bp`);
+  }
+  const cond = conditionOf(f);
+  if (cond) {
+    const text = `${replicateText(cond)} · ${formatInt(cond.kept)} peaks kept of ${cond.peaks_per_replicate?.join(" and ")} `
+      + `called per replicate · fold correlation ${cond.fold_correlation_between_replicates}`;
+    summaryRow(dl, `Replicate agreement (${phaseText(f)})`, isLowConfidence(f) ? `${text} — low: read these peaks with care` : text);
+    if (cond.sensitivity) {
+      summaryRow(dl, "At other thresholds", Object.entries(cond.sensitivity).map(([k, v]) => `${k}: ${formatInt(v)}`).join(" · "));
+    }
+  }
   if (d.tss_s2?.length) summaryRow(dl, "TSSs (S2)", d.tss_s2.map(formatInt).join(", "));
   if (d.relative_position_check) summaryRow(dl, "Position check", d.relative_position_check === "match" ? "Start/End relative to the RTS give the genomic position" : d.relative_position_check);
   if (d.fits_genome !== undefined) {
@@ -272,8 +311,18 @@ function renderIntervalDetails(container, f, { genome, dataset, onClear, onSelec
       const [verdict, id] = linkInfo.current_cds;
       summaryRow(dl, `Current CDS (${label})`, id ? (() => { const fr = document.createDocumentFragment(); fr.append(`${verdict}: `, geneButtons([id], genome, onSelectGene)); return fr; })() : verdict);
     }
-    summaryRow(dl, `Genes, same strand (${label})`, linkInfo.same_strand?.length ? geneButtons(linkInfo.same_strand, genome, onSelectGene) : "none");
-    summaryRow(dl, `Genes, opposite strand (${label})`, linkInfo.opposite_strand?.length ? geneButtons(linkInfo.opposite_strand, genome, onSelectGene) : "none");
+    if (linkInfo.overlapping) {
+      summaryRow(dl, `Genes under the peak (${label})`, linkInfo.overlapping.length ? geneButtons(linkInfo.overlapping, genome, onSelectGene) : "none");
+    }
+    for (const [key, name] of [["downstream_plus", "+ strand"], ["downstream_minus", "− strand"]]) {
+      const g = linkInfo[key];
+      if (!g) continue;
+      const frag = document.createDocumentFragment();
+      frag.append(geneButtons([g.id], genome, onSelectGene), ` ${formatInt(g.distance)} bp downstream of the summit`);
+      summaryRow(dl, `Nearest gene start, ${name} (${label})`, frag);
+    }
+    if (linkInfo.same_strand) summaryRow(dl, `Genes, same strand (${label})`, linkInfo.same_strand.length ? geneButtons(linkInfo.same_strand, genome, onSelectGene) : "none");
+    if (linkInfo.opposite_strand) summaryRow(dl, `Genes, opposite strand (${label})`, linkInfo.opposite_strand.length ? geneButtons(linkInfo.opposite_strand, genome, onSelectGene) : "none");
   }
   if (f.related?.length) {
     const list = el("ul", "related-list");
@@ -292,7 +341,7 @@ function renderIntervalDetails(container, f, { genome, dataset, onClear, onSelec
   }
 
   const tables = el("div", "reported-tables");
-  for (const r of reportedRows(f)) {
+  for (const r of (f.reported?.length ? reportedRows(f) : [])) {
     const table = el("table", "qual-table");
     const src = t.sources?.[r.source];
     table.append(el("caption", null, `As reported: ${r.title}${src?.label ? ` · ${src.label}` : ""}`));

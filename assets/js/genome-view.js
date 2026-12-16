@@ -205,6 +205,7 @@ export function renderGenomeView(main, { params }) {
     if (token !== state.loadToken || !view.isConnected) return; // superseded
 
     state.genome = genome;
+    renderTracks(); // the loaded tracks carry counts and per-condition stats the catalog does not
     const selected = wanted.selectedId ? findFeature(wanted.selectedId) : null;
     // No replicon in the URL: open the selected feature's replicon.
     const replicon =

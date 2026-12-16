@@ -1328,3 +1328,45 @@ a.sidebar-link:focus-visible {
   flex-direction: column;
   gap: 8px;
 }
+
+/* ---------- Peak tracks (v0.10) ---------- */
+
+.track-group-flag {
+  padding: 0 6px;
+  font-size: 11px;
+  color: #9a6700;
+  background: #fff8c5;
+  border: 1px solid #eac54f;
+  border-radius: 999px;
+}
+
+.track-condition {
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+.track-condition.is-low {
+  color: #9a6700;
+  background: #fff8c5;
+  border-color: #eac54f;
+}
+
+.qual-table.is-inline {
+  margin: 0;
+  font-size: 12px;
+}
+
+.qual-table.is-inline th,
+.qual-table.is-inline td {
+  padding: 0 10px 0 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.qual-table.is-inline th {
+  color: var(--color-text-muted);
+}

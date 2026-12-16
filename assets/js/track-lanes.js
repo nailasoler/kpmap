@@ -219,6 +219,7 @@ function drawIntervals(g, lane, visible, x, width, laneTop, coarse, selectedId) 
   });
   groups.classed("is-selected", (f) => f.id === selectedId);
   groups.each(function (f) {
+    const summitMark = this.children[0];
     const mark = this.children[1];
     const hit = this.children[2];
     const x0 = x(f.start - 1);
@@ -233,6 +234,18 @@ function drawIntervals(g, lane, visible, x, width, laneTop, coarse, selectedId) 
     mark.style.fill = st.fill;
     mark.style.fillOpacity = st.fillOpacity;
     mark.style.stroke = st.stroke;
+    // Peaks: a tick at the summit, inside the bar.
+    const summit = f.derived?.summit;
+    if (summit != null) {
+      const sx = x(summit - 0.5);
+      summitMark.setAttribute("x", Math.max(x0, Math.min(sx - 0.75, x0 + w - 1.5)));
+      summitMark.setAttribute("width", 1.5);
+      summitMark.setAttribute("y", y - 1);
+      summitMark.setAttribute("height", BAR + 2);
+      summitMark.style.fill = lane.color;
+      summitMark.style.opacity = 1;
+      summitMark.removeAttribute("display");
+    }
     hit.setAttribute("x", x0 - 1);
     hit.setAttribute("width", w + 2);
     hit.setAttribute("y", y - 1);
