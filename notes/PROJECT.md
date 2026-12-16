@@ -309,7 +309,9 @@ kpmap/
 │   └── PROJECT.md        # this file
 ├── environment.yml
 ├── README.md
-└── LICENSE
+├── CITATION.cff        # how to cite the tool (the data sources are cited separately)
+├── LICENSE             # MIT: the code
+└── LICENSE-DATA        # CC BY 4.0: the data and documentation produced here
 ```
 
 ---
@@ -462,6 +464,8 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
 ## 7. Working conventions
 
 - **Language:** English for everything: code, comments, docs, UI text, commit messages.
+- **Licences (dual).** The **code** (`scripts/`, `assets/` except `assets/js/vendor/`, `index.html`) is MIT, © 2026 Naila Soler. The **data and documentation produced here** (`data/`, `raw/*/build.json`, `raw/*/tracks.json`, `raw/*/tracks/*/kpmap_peaks.json`, `notes/`, `TRACKS.md`, `ANNOTATION.md`, `README.md`) are CC BY 4.0. Third-party material keeps its own terms and neither licence can change that; `data/` is derived from it, so reusing KpMap data means citing the original source too. The site itself carries the attribution: a footer with both licences, a link to the repository and a link to the README's provenance section.
+- **Before anything new is built** (a genome, an annotation, a track, a reprocessed dataset), its **source, terms and citation must be recorded**: a row in the README provenance table, and a licence line in that assembly's `TRACKS.md` or `ANNOTATION.md`, saying who produced it, its accession or DOI, the terms **as the source states them** (never a guessed licence version — if it cannot be verified, write that it is unverified), whether the files are redistributed here, and how to cite them. What KpMap derives from a source is CC BY 4.0 and is labelled as KpMap's own work.
 - **Git:** Claude commits in the local folder; Naila reviews and runs `git push`.
 - **Credentials:** this repository uses the personal account `nailasoler` through `gh` (local config in `.git/config`: empty `credential.helper` + `!gh auth git-credential`). The global git config keeps the lab account (LaPAM-USP). Do not change the global config.
 - **Commits:** small, with imperative English messages (`Add genome view ruler`).
@@ -517,7 +521,7 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
 - [x] Which dataset should the site open by default? → HS11286 · GCF_000240185.1 · NCBI RefSeq (`site_default` + `default_annotation: refseq`). Closed 2026-12-02.
 - [x] Should PGAP pseudogenes linked to a full RefSeq CDS by stop codon keep `refseq_protein_id`? → Yes; `refseq_match` records how each link was made and the details panel shows it next to the id. Closed 2026-12-02.
 - [ ] pKPHS2's replication initiation gene crosses the origin and is split into two partial CDS because PGAP treated the plasmid as linear. Fix upstream (circular topology in the PGAP input) or accept?
-- [ ] License (suggestion: MIT).
+- [x] Licence? → **Dual**: code MIT (`LICENSE`), data and documentation produced here CC BY 4.0 (`LICENSE-DATA`), third-party material under its own terms, recorded per source in the README's *Licence and data provenance* table. `CITATION.cff` makes the tool citable. Closed 2026-12-16.
 - [ ] ATCC 10031 is a draft (60 unplaced scaffolds named by the submitter). Keep it, or prefer a complete ATCC 10031 assembly if one appears? Scaffold order is NCBI's, not genomic order.
 - [ ] Color palette for feature types: **proposed in v0.3** (table in 3.5, including tmRNA, misc_feature and, since v0.6, assembly_gap); waiting for Naila's approval. The reannotation adds `ncRNA` (11, green), pseudogenes (185, grey dashed) and `regulatory` riboswitches (9, drawn as "other").
 - [ ] What will Feature 2 and Feature 3 be?
@@ -587,3 +591,5 @@ Gene counts in `annotation.counts`: genes = CDS + RNA features (tRNA, rRNA, tmRN
 | 2026-12-16 | GSE226119 peaks rebuilt with `--keep-dup auto` and a **20 bp** summit window, the same for all four conditions. Kept: RpoD 1,536 exponential / 1,154 stationary, RpoS 1,405 / 611 (was 1,352 / 1,215 / 1,440 / 1,527 at 50 bp with `--keep-dup all`). Empirical FDR 1.5 / 2.4 / 1.4 / 8.3 %. The rejected first attempt stays documented in `TRACKS.md`. |
 | 2026-12-16 | Independent check (`scripts/chipexo_enrichment.py`, 200 shuffles of the kept peaks as baseline): summits within 100 bp of a Kim 2012 TSS 56.4 / 53.5 / 48.1 / 42.2 % against ~9 % shuffled (4.7–6.3×), and inside a Seo 2012 site of the same factor and phase 36.8 / 39.6 / 32.9 / 46.2 % against 3.3–4.6 % (9.7–11.9×). RpoS stationary is the weakest but clearly enriched, so its track is published, with the low-replicate-agreement flag kept (r = 0.176, unchanged by the method). |
 | 2026-12-16 | The two UI flags are named for what they mean: *low replicate agreement* (coverage r < 0.3) and *high chance pairing* (empirical FDR ≥ 10 %), both stated as reproducibility measures rather than evidence about the sites. |
+| 2026-12-16 | Licensing closed: code MIT (`LICENSE`), data and documentation produced here CC BY 4.0 (`LICENSE-DATA`), third-party material under its own terms; `CITATION.cff` for the tool. Per-source provenance table in the README (what it is, who produced it, accession or DOI, terms as stated, how to cite), with matching licence lines in `TRACKS.md` and `ANNOTATION.md`, and an attribution footer in the site itself. Anything added later must record its source, terms and citation before it is built. |
+| 2026-12-16 | Licence wording follows what each source actually states: Kim 2012 is quoted without a CC version, because the article names none; Seo 2012 is CC BY 2.0, which requires modifications to be indicated (the conversions are listed in TRACKS.md); GSE226119 stays "terms unverified" and its files are fetched from GEO rather than redistributed. |

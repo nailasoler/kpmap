@@ -3,6 +3,11 @@
 Provenance of every extra track built from `tracks.json` by `scripts/build_tracks.py`
 (checked by `scripts/validate_tracks.py`).
 
+**Licence:** this file and the built tracks under `data/GCF_000016305.1/tracks/` are KpMap's own work,
+[CC BY 4.0](../../LICENSE-DATA); the source files described below keep their own terms, one licence
+line per source. The same statements are in the README's *Licence and data provenance* section.
+Reusing a track from KpMap means citing its source as well.
+
 **Convention:** one subfolder per source under `tracks/` (`tracks/kim2012/`, `tracks/seo2012/`,
 `tracks/chipexo2025/`), original file names kept, files never edited. Sources too large for git
 are fetched by a script and checked against a committed `checksums.md5` (see chipexo2025). Corrections (e.g. a typo in an id) are
@@ -17,7 +22,9 @@ declared in `tracks.json` and recorded in the built data, never applied to the f
 | Source file | `tracks/kim2012/pgen.1002867.s007.xlsx` (Table S1, supporting information file S7 of the article), downloaded by Naila Soler from the article page, 780 KB. Moved from `tracks/` on 2026-12-14 (file unchanged); the rebuilt track differs from the previous build only in `source_file`. |
 | Sheet used | `K. pneumoniae TSS` only (header on row 6, 3,143 data rows). The `E. coli TSS` sheet is not used (other organism). |
 | Reference | The table's `Chromosome` column uses unversioned RefSeq ids (`NC_009648` … `NC_009653`); they are mapped to the versioned ids of this assembly (`NC_009648.1` … `NC_009653.1`) in `tracks.json` and confirmed by sequence (below). |
-| Reuse | PLOS publishes its articles and supporting information under a Creative Commons Attribution (CC BY) licence; cite the article. Check the licence statement on the article page for the exact version. |
+| **Licence** | The article states: "© Kim et al. This is an open-access article distributed under the terms of the Creative Commons Attribution License, which permits unrestricted use, distribution, and reproduction in any medium, provided the original author and source are credited." It gives **no version number and no licence URL**, so none is assumed here. |
+| Redistributed here | Yes: `tracks/kim2012/pgen.1002867.s007.xlsx`, unmodified. The track built from it (`kim2012_tss`) is a modified derivative; the conversions are listed below. |
+| How to cite | Kim D, Hong JS, Qiu Y, Nagarajan H, Seo JH, Cho BK, Tsai SF, Palsson BØ (2012). *PLoS Genetics* 8(8): e1002867. |
 
 ### Conversion
 
@@ -58,7 +65,9 @@ declared in `tracks.json` and recorded in the built data, never applied to the f
 | Methods | Tiling-array transcriptome joined into RNAP-guided transcript segments (RTSs); ChIP-chip of RNAP, RpoD (σ70) and RpoS (σS); TSS profiling (modified 5′RACE + deep sequencing) |
 | Conditions | Glucose M9 minimal medium, 37 °C; mid-exponential (OD600 0.6) and stationary (OD600 1.3) phase (as described in the paper). Tables give exponential and stationary values separately; KpMap keeps the phase of every value. |
 | Reference used by the paper | GenBank CP000647.1–CP000652.1. The tables name replicons by unversioned RefSeq ids (`NC_009648` … `NC_009653`, inside the RTS ids). Mapped in `tracks.json` to NC_009648.1 … NC_009653.1; NCBI's sequence report pairs each with CP000647.1 … CP000652.1 and every RefSeq record states "The reference sequence is identical to CP00064x.1" (checked by the validator). |
-| Licence (as stated in the article) | "© 2012 Seo et al.; licensee BioMed Central Ltd. This is an Open Access article distributed under the terms of the Creative Commons Attribution License (http://creativecommons.org/licenses/by/2.0), which permits unrestricted use, distribution, and reproduction in any medium, provided the original work is properly cited." (article PDF) |
+| **Licence** | **CC BY 2.0**, as stated in the article: "© 2012 Seo et al.; licensee BioMed Central Ltd. This is an Open Access article distributed under the terms of the Creative Commons Attribution License (http://creativecommons.org/licenses/by/2.0), which permits unrestricted use, distribution, and reproduction in any medium, provided the original work is properly cited." (article PDF). CC BY 2.0 requires attribution **and that modifications be indicated**: the conversions applied to each file are listed under *Files and how they were processed*, and the built tracks are modified derivatives. |
+| Redistributed here | Yes: all ten additional files, `tracks/seo2012/1471-2164-13-679-S1.xlsx` … `-S10.xlsx`, **unmodified**. |
+| How to cite | Seo JH, Hong JS, Kim D, Cho BK, Huang TW, Tsai SF, Palsson BO, Charusanti P (2012). *BMC Genomics* 13: 679. |
 | Files | `tracks/seo2012/1471-2164-13-679-S1.xlsx` … `-S10.xlsx`, as downloaded by Naila Soler; one sheet each |
 
 ### Files and how they were processed
@@ -148,6 +157,8 @@ unpublished source.
 | Source | NCBI GEO series [GSE226119](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE226119), "RpoD and RpoS ChIP-exo in *Klebsiella pneumoniae*" |
 | Contributors | Kim D, Scott-Nevros ZK; contact Donghyuk Kim, UNIST (Ulsan National Institute of Science and Technology) |
 | Publication | **Unpublished** at the time of writing: GEO lists no citation for the series. Cite the GEO accession and the contributors, and check GEO for a publication before citing a paper. |
+| Redistributed here | **No.** The tar and the GFF files are in `.gitignore`; `scripts/fetch_chipexo2025.sh` downloads them from GEO and checks them against the committed `checksums.md5`. The peaks in `kpmap_peaks.json` and in the `chipexo2025_*` tracks were **called by KpMap** from that signal and are released under [CC BY 4.0](../../LICENSE-DATA). |
+| How to cite | Kim D, Scott-Nevros ZK. RpoD and RpoS ChIP-exo in *Klebsiella pneumoniae*. NCBI GEO, GSE226119 (public since 2025-02-24), unpublished. Cite KpMap for the peak calls. |
 | Terms of use as stated by GEO | **Not verified.** The GEO series page and NCBI's disclaimer page could not be read from this workspace (NCBI returned a captcha), and the downloaded tar carries no licence file. GEO series pages do not normally carry a licence statement of their own; the usual expectation is that the accession and the submitters are cited. Before redistributing these files or the peaks derived from them, read the terms on the GSE226119 page and on https://www.ncbi.nlm.nih.gov/geo/info/disclaimer.html and record them here. The source files are not redistributed by KpMap: they are kept out of git and fetched from GEO by `scripts/fetch_chipexo2025.sh`. |
 | Platform / method | NextSeq 550; ChIP-exo (chromatin immunoprecipitation with exonuclease digestion) of RpoD (σ70) and RpoS (σS) |
 | Growth | M9 + 0.2 % glucose; mid-exponential and early stationary phase |

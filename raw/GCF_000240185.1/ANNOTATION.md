@@ -2,6 +2,13 @@
 
 This folder holds two annotations of the same assembly. Neither file is ever edited.
 
+**Licences.** `genomic.gbff` and the NCBI reports are NCBI RefSeq files: a US Government work in the
+public domain, no restriction on use or redistribution, attribution expected (cite the assembly
+accession GCF_000240185.1 and NCBI RefSeq). `genomic.reannotated.gbff`, the dataset built from it and
+this file are KpMap's own work, [CC BY 4.0](../../LICENSE-DATA) — a derivative of that public-domain
+data; cite KpMap (`CITATION.cff`) and NCBI PGAP. The README's *Licence and data provenance* section
+carries the same statements for every source in the project.
+
 | File | Source | KpMap dataset |
 |---|---|---|
 | `genomic.gbff` | NCBI RefSeq, downloaded with NCBI Datasets (annotation "Annotation submitted by NCBI RefSeq", 2020-06-02; locus tags `KPHS_*`) | `GCF_000240185.1/refseq` (default). Also the **reference** for replicon names, types, topology, organism and strain |
