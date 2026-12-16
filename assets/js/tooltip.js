@@ -3,7 +3,7 @@
 // pointer-events: none (it never blocks dragging), kept inside the viewport.
 
 import { featureName, formatInt, repliconLabel } from "./format.js";
-import { conditionOf, intervalText, isEmptyCell, isLowConfidence, phaseText, replicateText, reportedRows, sourceNote, trackFeatureTitle } from "./track-format.js";
+import { CHANCE_NOTE, conditionOf, fdrText, lowConfidenceReason, intervalText, isEmptyCell, isLowConfidence, phaseText, replicateText, reportedRows, sourceNote, trackFeatureTitle } from "./track-format.js";
 
 const SHOW_DELAY_MS = 250;
 const MAX_VALUE = 140; // characters per value before truncation
@@ -48,10 +48,12 @@ function intervalTooltipContent(f, replicon, annotationId) {
   badge.className = "tip-badge is-track";
   badge.textContent = f.track.label;
   head.append(name, badge);
-  if (isLowConfidence(f)) {
+  const reason = lowConfidenceReason(f);
+  if (reason) {
     const low = document.createElement("span");
     low.className = "tip-badge is-flag";
-    low.textContent = "low confidence";
+    low.textContent = reason;
+    low.title = CHANCE_NOTE;
     head.append(low);
   }
   box.append(head);
@@ -67,7 +69,14 @@ function intervalTooltipContent(f, replicon, annotationId) {
     row(table, "replicates", d.replicates.map((r) => `${r.sample} fold ${r.fold}, q ${r.q}`).join(" · "));
     row(table, "summits apart", `${formatInt(d.summit_distance_between_replicates)} bp`);
   }
-  if (cond) row(table, "replicate agreement", `${replicateText(cond)} (coverage, ${f.track.label.split(" ")[0]} ${phaseText(f)})`, isLowConfidence(f) ? "is-flag" : null);
+  if (cond) {
+    row(table, "replicate agreement", `${replicateText(cond)} (coverage, ${f.track.label.split(" ")[0]} ${phaseText(f)})`,
+      isLowConfidence(f) ? "is-flag" : null);
+    row(table, "chance pairing", fdrText(cond) && `${fdrText(cond)} (${cond.permutation.chance_kept_mean} of `
+      + `${formatInt(cond.kept)} peaks pair by chance, ${cond.permutation.rounds} shuffles) — `
+      + "chance agreement between replicates, not a test of the site itself",
+      cond.permutation?.empirical_fdr >= 0.1 ? "is-flag" : null);
+  }
   if (d.called_by) row(table, "peaks", `called by ${d.called_by}`);
   if (sourceNote(f.track)) row(table, "source", sourceNote(f.track));
   if (f.score != null) row(table, f.track.score_label ?? "score", String(f.score));

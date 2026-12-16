@@ -6,7 +6,7 @@
 import { loadSequence } from "./data.js";
 import { featureName, formatInt, repliconLabel } from "./format.js";
 import { trackLinkText } from "./tooltip.js";
-import { conditionOf, isLowConfidence, phaseText, replicateText, reportedRows, sourceNote, trackFeatureTitle } from "./track-format.js";
+import { CHANCE_NOTE, conditionOf, fdrText, isLowConfidence, lowConfidenceReason, phaseText, replicateText, reportedRows, sourceNote, trackFeatureTitle } from "./track-format.js";
 import {
   ambiguousCount, copyText, downloadText, fastaFileName, fastaHeader, featureSequence, toFasta, wrap,
 } from "./sequence.js";
@@ -236,7 +236,12 @@ function renderIntervalDetails(container, f, { genome, dataset, onClear, onSelec
   head.append(el("span", "tip-badge is-track", t.label));
   if (f.phases?.length) head.append(el("span", "tip-badge", phaseText(f)));
   if (d.fits_genome === false) head.append(el("span", "tip-badge is-flag", "does not fit exactly"));
-  if (isLowConfidence(f)) head.append(el("span", "tip-badge is-flag", "low confidence"));
+  const reason = lowConfidenceReason(f);
+  if (reason) {
+    const badge = el("span", "tip-badge is-flag", reason);
+    badge.title = CHANCE_NOTE;
+    head.append(badge);
+  }
   const clear = el("button", "tool-button is-text details-clear", "Clear selection (Esc)");
   clear.type = "button";
   clear.addEventListener("click", onClear);
@@ -288,7 +293,17 @@ function renderIntervalDetails(container, f, { genome, dataset, onClear, onSelec
   if (cond) {
     const text = `${replicateText(cond)} · ${formatInt(cond.kept)} peaks kept of ${cond.peaks_per_replicate?.join(" and ")} `
       + `called per replicate · fold correlation ${cond.fold_correlation_between_replicates}`;
-    summaryRow(dl, `Replicate agreement (${phaseText(f)})`, isLowConfidence(f) ? `${text} — low: read these peaks with care` : text);
+    summaryRow(dl, `Replicate agreement (${phaseText(f)})`,
+      lowConfidenceReason(f) === "low replicate agreement"
+        ? `${text} — below 0.3: the two replicates of this condition agree poorly, read these peaks with care`
+        : text);
+    const perm = cond.permutation;
+    if (perm) {
+      summaryRow(dl, "Chance pairing", `${fdrText(cond)}: shuffling one replicate's peaks ${perm.rounds} times `
+        + `pairs ${perm.chance_kept_mean} peaks by chance (95% ${perm.chance_kept_95?.join("–")}) against `
+        + `${formatInt(perm.observed_kept)} observed, at a ${perm.window} bp window. This measures chance `
+        + "co-occurrence between the two replicates; it is not a test of whether the site is a real binding site.");
+    }
     if (cond.sensitivity) {
       summaryRow(dl, "At other thresholds", Object.entries(cond.sensitivity).map(([k, v]) => `${k}: ${formatInt(v)}`).join(" · "));
     }

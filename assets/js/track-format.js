@@ -78,12 +78,37 @@ export function replicateText(cond) {
   return `r = ${r}${r < 0.3 ? " (low agreement)" : ""}`;
 }
 
-/** True when a feature's condition has weak replicate agreement. */
-export function isLowConfidence(f) {
-  if (f.derived?.confidence === "low") return true;
-  const r = conditionOf(f)?.coverage_correlation_between_replicates;
-  return r !== null && r !== undefined && r < 0.3;
+/** "chance pairs 51% (200 shuffles)" for a condition, or null. */
+export function fdrText(cond) {
+  const p = cond?.permutation;
+  if (!p || p.empirical_fdr === null || p.empirical_fdr === undefined) return null;
+  return `empirical FDR ${(100 * p.empirical_fdr).toFixed(1)}%`;
 }
+
+/**
+ * Why a condition is flagged, or null.
+ *  - "low replicate agreement": the two replicates' coverage correlates below 0.3;
+ *  - "high chance pairing": the permutation control pairs 10 % or more of the
+ *    peaks by chance.
+ * Both are about reproducibility, not about whether a site is real.
+ */
+export function lowConfidenceReason(f) {
+  const cond = conditionOf(f);
+  const r = cond?.coverage_correlation_between_replicates;
+  const fdr = cond?.permutation?.empirical_fdr;
+  if (r !== null && r !== undefined && r < 0.3) return "low replicate agreement";
+  if (fdr !== null && fdr !== undefined && fdr >= 0.1) return "high chance pairing";
+  return f.derived?.confidence === "low" ? "low replicate agreement" : null;
+}
+
+/** True when a feature's condition carries either flag. */
+export function isLowConfidence(f) {
+  return lowConfidenceReason(f) !== null;
+}
+
+/** What the permutation control does and does not say. */
+export const CHANCE_NOTE =
+  "the permutation control measures how often two replicates agree by chance; it does not test whether a site is real";
 
 /** One short line naming the source of a track, with its status when unpublished. */
 export function sourceNote(meta) {
