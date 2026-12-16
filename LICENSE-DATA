@@ -1,0 +1,45 @@
+# Data and documentation licence
+
+The data and documentation that **this project produced** are licensed under the
+Creative Commons Attribution 4.0 International licence (CC BY 4.0):
+
+    https://creativecommons.org/licenses/by/4.0/
+
+Copyright (c) 2026 Naila Soler.
+
+## What this covers
+
+- `data/` — every processed file: `catalog.json`, the per-assembly
+  `metadata.json`, the `.seq` sequence files, the per-annotation `genome.json`
+  and the built tracks under `data/<accession>/tracks/`;
+- `raw/<accession>/tracks/chipexo2025/kpmap_peaks.json` — the ChIP-exo peaks
+  called by KpMap from the GEO GSE226119 signal files;
+- `raw/<accession>/build.json` and `raw/<accession>/tracks.json` — the build
+  descriptions written for this project;
+- the documentation: `notes/`, `raw/<accession>/TRACKS.md`,
+  `raw/<accession>/ANNOTATION.md` and `README.md`.
+
+To comply, credit *KpMap, Naila Soler (Fredy Lab)* with a link to
+https://github.com/nailasoler/kpmap and state whether you changed anything.
+
+## What this does NOT and CANNOT cover
+
+This licence applies only to the part of the work that is this project's own.
+It does not extend to third-party material, which keeps the terms its own
+producers set, whatever those are:
+
+- the NCBI RefSeq assemblies and annotations under `raw/<accession>/`
+  (`genomic.gbff`, `assembly_data_report.jsonl`, `sequence_report.jsonl`);
+- the supplementary tables redistributed under `raw/<accession>/tracks/`
+  (Kim *et al.* 2012, Seo *et al.* 2012);
+- the GEO GSE226119 signal files, which this repository does **not**
+  redistribute (`scripts/fetch_chipexo2025.sh` downloads them from GEO);
+- the vendored D3 library under `assets/js/vendor/`.
+
+Processed files in `data/` are derived from those sources. Releasing KpMap's own
+work under CC BY 4.0 cannot and does not relicense the underlying material or
+remove any obligation attached to it. The provenance table in README.md lists,
+per source, what it is, who produced it, its accession or DOI, its terms as far
+as we have been able to establish them, and how to cite it; the same statements
+appear in `raw/<accession>/TRACKS.md` and `raw/<accession>/ANNOTATION.md`. When
+you reuse data from KpMap, cite the original source as well.

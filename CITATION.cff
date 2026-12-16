@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+title: "KpMap: a static genome browser for Klebsiella pneumoniae"
+message: >-
+  If you use KpMap, please cite it as below. The genomes, annotations and
+  tracks it displays come from third parties and must be cited separately:
+  see the "Licence and data provenance" section of the README.
+type: software
+authors:
+  - family-names: Soler
+    given-names: Naila
+    affiliation: "Fredy Lab"
+repository-code: "https://github.com/nailasoler/kpmap"
+url: "https://nailasoler.github.io/kpmap/"
+abstract: >-
+  KpMap is a static, dependency-free genome browser for Klebsiella pneumoniae.
+  It shows complete and draft assemblies with one or more annotations, a
+  base-level sequence view, and tracks built from published studies
+  (transcription start sites, transcript segments, binding sites) and from
+  public signal data reprocessed by KpMap.
+keywords:
+  - Klebsiella pneumoniae
+  - genome browser
+  - genome annotation
+  - transcription start sites
+  - ChIP-exo
+license: MIT
+license-url: "https://github.com/nailasoler/kpmap/blob/main/LICENSE"
+version: "0.10"
+date-released: "2026-12-16"
