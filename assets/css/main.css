@@ -60,7 +60,7 @@ body {
 
 .main {
   margin-left: var(--sidebar-width);
-  min-height: 100vh;
+  min-height: calc(100vh - 86px); /* leaves room for the attribution footer */
   padding: 16px 20px;
   outline: none;
 }
@@ -1369,4 +1369,24 @@ a.sidebar-link:focus-visible {
 
 .qual-table.is-inline th {
   color: var(--color-text-muted);
+}
+
+/* ---------- Attribution footer ---------- */
+
+.app-footer {
+  margin-left: var(--sidebar-width);
+  padding: 14px 24px 22px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  border-top: 1px solid var(--color-border);
+}
+
+.app-footer p {
+  margin: 0 0 4px;
+  max-width: 100ch;
+}
+
+.app-footer strong {
+  color: var(--color-text);
 }
