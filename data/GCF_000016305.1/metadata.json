@@ -240,6 +240,34 @@
       "kind": "binding",
       "study_label": "Seo et al. 2012",
       "study_citation": "BMC Genomics 13: 679"
+    },
+    {
+      "id": "chipexo2025_rpod",
+      "label": "RpoD ChIP-exo (GSE226119)",
+      "type": "interval",
+      "count": 2567,
+      "study": "chipexo2025",
+      "short": "ChIP-exo 2025",
+      "doi": null,
+      "default_on": true,
+      "path": "GCF_000016305.1/tracks/chipexo2025_rpod.json",
+      "kind": "peak",
+      "study_label": "Kim & Scott-Nevros, GEO GSE226119 (unpublished)",
+      "study_citation": "ChIP-exo, peaks called by KpMap from the GEO signal"
+    },
+    {
+      "id": "chipexo2025_rpos",
+      "label": "RpoS ChIP-exo (GSE226119)",
+      "type": "interval",
+      "count": 2967,
+      "study": "chipexo2025",
+      "short": "ChIP-exo 2025",
+      "doi": null,
+      "default_on": true,
+      "path": "GCF_000016305.1/tracks/chipexo2025_rpos.json",
+      "kind": "peak",
+      "study_label": "Kim & Scott-Nevros, GEO GSE226119 (unpublished)",
+      "study_citation": "ChIP-exo, peaks called by KpMap from the GEO signal"
     }
   ]
 }

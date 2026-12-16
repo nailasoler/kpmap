@@ -119,6 +119,26 @@
           "label": "Additional file 10: RpoS binding sites and their associated RTSs"
         }
       }
+    },
+    {
+      "id": "chipexo2025",
+      "short": "ChIP-exo 2025",
+      "citation": "Kim D, Scott-Nevros ZK. RpoD and RpoS ChIP-exo in Klebsiella pneumoniae. NCBI GEO series GSE226119 (public since 2025-02-24). Unpublished: no associated paper is listed on GEO.",
+      "accession": "GSE226119",
+      "url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE226119",
+      "unpublished": true,
+      "status_note": "Unpublished GEO dataset (GSE226119, Kim D and Scott-Nevros ZK, public since 2025-02-24); peaks called by KpMap from the GEO signal files.",
+      "doi": null,
+      "method": "ChIP-exo of RpoD (σ70) and RpoS (σS), NextSeq 550, two replicates per condition. GEO distributes per-position read coverage, not peaks: KpMap reconstructs read 5′ ends from that coverage and calls peaks with MACS3, keeping only peaks both replicates support.",
+      "condition": "M9 + 0.2% glucose; mid-exponential and early stationary phase",
+      "genome_reference": "The GFF files use this assembly's RefSeq ids (NC_009648.1–NC_009653.1), 0-based; KpMap converts to 1-based.",
+      "reuse": "Terms of use not verified: the GEO pages could not be read from the build environment (captcha) and the archive carries no licence file. Cite the accession and the contributors; check the GEO page before redistributing. KpMap does not redistribute the source files (scripts/fetch_chipexo2025.sh downloads them from GEO).",
+      "display": {
+        "label": "Kim & Scott-Nevros, GEO GSE226119 (unpublished)",
+        "citation": "ChIP-exo, peaks called by KpMap from the GEO signal"
+      },
+      "peaks_file": "tracks/chipexo2025/kpmap_peaks.json",
+      "files": {}
     }
   ],
   "tracks": [
@@ -295,6 +315,36 @@
         "interval": "one feature per distinct site (replicon, strand of its RTS, start, end), with the phases and RTSs that list it"
       },
       "expected_features": 1110
+    },
+    {
+      "id": "chipexo2025_rpod",
+      "study": "chipexo2025",
+      "label": "RpoD ChIP-exo (GSE226119)",
+      "type": "interval",
+      "reader": "chipexo2025",
+      "kind": "peak",
+      "factor": "RpoD",
+      "default_on": true,
+      "phases_order": [
+        "exp",
+        "stat"
+      ],
+      "score_label": "fold enrichment (the lower of the two replicates)"
+    },
+    {
+      "id": "chipexo2025_rpos",
+      "study": "chipexo2025",
+      "label": "RpoS ChIP-exo (GSE226119)",
+      "type": "interval",
+      "reader": "chipexo2025",
+      "kind": "peak",
+      "factor": "RpoS",
+      "default_on": true,
+      "phases_order": [
+        "exp",
+        "stat"
+      ],
+      "score_label": "fold enrichment (the lower of the two replicates)"
     }
   ]
 }

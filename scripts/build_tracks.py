@@ -391,6 +391,12 @@ def build(accession, raw_dir, out_dir, sequences, annotations, write=True):
             study = studies[sid]
             built_all.update(track_seo2012.build_study(study, tracks, raw_dir, sequences, annotations,
                                                        interval_track_out(None, study, annotations)))
+        elif reader == "chipexo2025":
+            import track_chipexo2025
+
+            study = studies[sid]
+            built_all.update(track_chipexo2025.build_study(study, tracks, raw_dir, sequences, annotations,
+                                                           interval_track_out(None, study, annotations)))
         else:
             raise SystemExit(f"STOP: unknown track reader {reader!r}")
     summaries, all_problems = [], []

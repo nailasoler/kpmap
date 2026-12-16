@@ -54,6 +54,109 @@ def _seq_check_orf(seq, lo, hi, strand, pep_len):
     return nt[:3] in ("ATG", "GTG", "TTG") and aa.endswith("*") and "*" not in aa[:-1] and len(nt) == 3 * (pep_len + 1)
 
 
+def validate_peaks(args, raw_dir, study, track_cfg, built, lengths, check):
+    """Peak tracks that KpMap called itself (GSE226119): check them against the peak file,
+    the replicon sequences, and the published TSS and binding-site tracks."""
+    feats = built["features"]
+    peaks = json.loads((raw_dir / study["peaks_file"]).read_text(encoding="utf-8"))
+    factor = track_cfg["factor"]
+
+    # 1. every feature is a peak of the peak file, unchanged, and inside its replicon.
+    wanted = []
+    for phase in track_cfg.get("phases_order", ["exp", "stat"]):
+        wanted += [(phase, p) for p in peaks["peaks"][f"{factor}_{phase}"]]
+    check(len(feats) == len(wanted), f"features: {len(feats)} = peaks for {factor} in the peak file ({len(wanted)})")
+    bad = []
+    for f, (phase, p) in zip(feats, wanted):
+        d = f["derived"]
+        if (f["replicon"], f["start"], f["end"], d.get("summit"), f["score"], f["phases"]) != (
+                p["replicon"], p["start"], p["end"], p["summit"], p["fold"], [phase]):
+            bad.append(f["id"])
+        if d.get("replicates") != p["replicates"]:
+            bad.append(f["id"])
+    check(not bad, f"peaks copied unchanged from {study['peaks_file']} ({len(set(bad))} differ)")
+
+    seqs = {rid: (args.out / args.accession / f"{rid}.seq").read_text(encoding="ascii") for rid in lengths}
+    outside = [f["id"] for f in feats
+               if f["replicon"] not in seqs or len(seqs[f["replicon"]]) != lengths[f["replicon"]]
+               or not (1 <= f["start"] <= f["derived"]["summit"] <= f["end"] <= len(seqs[f["replicon"]]))]
+    check(not outside, f"1-based coordinates inside the current sequences, summit inside its peak ({len(outside)} bad)")
+
+    # 2. replicate support: both replicates, summits within the stated distance, folds above the threshold.
+    th = peaks["thresholds"]
+    bad = [f["id"] for f in feats
+           if len(f["derived"]["replicates"]) != 2
+           or f["derived"]["summit_distance_between_replicates"] > th["max_summit_distance"]
+           or min(r["fold"] for r in f["derived"]["replicates"]) < th["min_fold_both"]
+           or max(r["q"] for r in f["derived"]["replicates"]) > th["max_q_both"]]
+    check(not bad, f"every peak has both replicates within {th['max_summit_distance']} bp, "
+                   f"fold >= {th['min_fold_both']} and q <= {th['max_q_both']} ({len(bad)} bad)")
+    for phase, cond in [(k.split("_")[1], v) for k, v in peaks["conditions"].items() if k.startswith(factor + "_")]:
+        n = sum(1 for f in feats if f["phases"] == [phase])
+        r = cond.get("coverage_correlation_between_replicates")
+        flag = "LOW replicate agreement" if (r or 1) < 0.3 else ""
+        print(f"  [INFO] {factor} {phase}: {n} peaks kept of {cond['peaks_per_replicate']} per replicate; "
+              f"replicate coverage r = {r}; fold correlation {cond['fold_correlation_between_replicates']}; "
+              f"median summit distance {cond['median_summit_distance']} bp; sensitivity {cond['sensitivity']} {flag}")
+
+    # 3. summit vs the Kim 2012 TSSs: a systematic coordinate error would shift the whole distribution.
+    tss_path = args.out / args.accession / "tracks" / "kim2012_tss.json"
+    if tss_path.exists():
+        tss = {}
+        for t in json.loads(tss_path.read_text(encoding="utf-8"))["features"]:
+            tss.setdefault(t["replicon"], []).append((t["position"], t["strand"]))
+        for v in tss.values():
+            v.sort()
+        import bisect
+
+        def nearest(rid, pos):
+            v = tss.get(rid, [])
+            i = bisect.bisect_left(v, (pos, -2))
+            best = None
+            for j in (i - 1, i):
+                if 0 <= j < len(v):
+                    # signed distance from the summit to the TSS, in the TSS's direction of transcription
+                    d = (v[j][0] - pos) * v[j][1]
+                    if best is None or abs(d) < abs(best):
+                        best = d
+            return best
+        for phase in sorted({f["phases"][0] for f in feats}):
+            ds = [d for d in (nearest(f["replicon"], f["derived"]["summit"]) for f in feats if f["phases"] == [phase])
+                  if d is not None]
+            near = [d for d in ds if abs(d) <= 200]
+            near.sort()
+            med = near[len(near) // 2] if near else None
+            print(f"  [INFO] {factor} {phase} summit vs nearest Kim 2012 TSS: {len(near)} of {len(ds)} within 200 bp; "
+                  f"median signed distance {med} bp (positive = TSS downstream of the summit); "
+                  f"within 10 bp {sum(1 for d in ds if abs(d) <= 10)}, 50 bp {sum(1 for d in ds if abs(d) <= 50)}")
+            check(med is None or abs(med) <= 100,
+                  f"{factor} {phase}: no systematic offset against the Kim 2012 TSSs (median {med} bp, |median| <= 100)")
+
+    # 4. overlap with the Seo 2012 ChIP-chip sites of the same factor and phase.
+    seo = args.out / args.accession / "tracks" / f"seo2012_{factor.lower()}.json"
+    if seo.exists():
+        sites = {}
+        for s in json.loads(seo.read_text(encoding="utf-8"))["features"]:
+            for ph in s["phases"]:
+                sites.setdefault((s["replicon"], ph), []).append((s["start"], s["end"]))
+        for v in sites.values():
+            v.sort()
+        for phase in sorted({f["phases"][0] for f in feats}):
+            here = [f for f in feats if f["phases"] == [phase]]
+            hit = 0
+            for f in here:
+                v = sites.get((f["replicon"], phase), [])
+                if any(a <= f["derived"]["summit"] <= b for a, b in v):
+                    hit += 1
+            total_sites = sum(len(v) for (r, ph), v in sites.items() if ph == phase)
+            covered = sum(1 for (r, ph), v in sites.items() if ph == phase
+                          for a, b in v if any(f["replicon"] == r and f["phases"] == [phase]
+                                               and a <= f["derived"]["summit"] <= b for f in here))
+            print(f"  [INFO] {factor} {phase} vs Seo 2012 ChIP-chip: {hit} of {len(here)} ChIP-exo summits inside a "
+                  f"Seo site ({len(here) - hit} unique to ChIP-exo); {covered} of {total_sites} Seo sites contain a "
+                  f"ChIP-exo summit ({total_sites - covered} unique to Seo)")
+
+
 def validate_interval(args, raw_dir, cfg, track_cfg, built, lengths, check):
     study = next(s for s in cfg["studies"] if s["id"] == track_cfg["study"])
     feats = built["features"]
@@ -63,6 +166,10 @@ def validate_interval(args, raw_dir, cfg, track_cfg, built, lengths, check):
     # 1. replicon names: the table's NC_ names -> this assembly's ids, paired with the paper's GenBank ids.
     rmap = study.get("replicon_map", {})
     report = {}
+    if not rmap:  # peak tracks built from a KpMap-called peak file carry no table replicon names
+        validate_peaks(args, raw_dir, study, track_cfg, built, lengths, check)
+        return
+
     for line in (raw_dir / "sequence_report.jsonl").read_text(encoding="utf-8").splitlines():
         if line.strip():
             d = json.loads(line)
