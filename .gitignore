@@ -1,1 +1,8 @@
 Claude outputs/
+
+# Large downloaded track sources: fetched and checked by scripts, not committed.
+# GEO GSE226119 (ChIP-exo): bash scripts/fetch_chipexo2025.sh (checksums.md5 is committed)
+raw/GCF_000016305.1/tracks/chipexo2025/*.tar
+raw/GCF_000016305.1/tracks/chipexo2025/*.tar.part
+raw/GCF_000016305.1/tracks/chipexo2025/*.gff
+raw/GCF_000016305.1/tracks/chipexo2025/*.gff.gz
