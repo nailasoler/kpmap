@@ -3,8 +3,9 @@
 Provenance of every extra track built from `tracks.json` by `scripts/build_tracks.py`
 (checked by `scripts/validate_tracks.py`).
 
-**Convention:** one subfolder per source under `tracks/` (`tracks/kim2012/`, `tracks/seo2012/`),
-original file names kept, files never edited. Corrections (e.g. a typo in an id) are
+**Convention:** one subfolder per source under `tracks/` (`tracks/kim2012/`, `tracks/seo2012/`,
+`tracks/chipexo2025/`), original file names kept, files never edited. Sources too large for git
+are fetched by a script and checked against a committed `checksums.md5` (see chipexo2025). Corrections (e.g. a typo in an id) are
 declared in `tracks.json` and recorded in the built data, never applied to the files.
 
 ## kim2012_tss — TSS (Kim 2012)
@@ -135,3 +136,225 @@ Proposal for later (not implemented): show them in the **details panel of a gene
 - **S7**: for genes in a listed RTS, a row *Virulence RTS (Seo 2012)* with the RTS (link to the RTS feature) and its RNAP/σD/σS sites as reported in S7, noting when they differ from S8–S10.
 - Data: a small `data/<accession>/gene_tables/seo2012.json` keyed by current gene id (one per annotation), built and validated like the tracks.
 
+## chipexo2025 — RpoD and RpoS ChIP-exo (GEO GSE226119)
+
+**Status: built** (2026-12-16, approved by Naila). The files hold per-position signal, not peaks, so
+the peaks in KpMap are **called by KpMap from the GEO signal files**, never the submitters' own peak
+calls. Every place the peaks appear (tracks panel, tooltip, details panel) says so and names the
+unpublished source.
+
+| | |
+|---|---|
+| Source | NCBI GEO series [GSE226119](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE226119), "RpoD and RpoS ChIP-exo in *Klebsiella pneumoniae*" |
+| Contributors | Kim D, Scott-Nevros ZK; contact Donghyuk Kim, UNIST (Ulsan National Institute of Science and Technology) |
+| Publication | **Unpublished** at the time of writing: GEO lists no citation for the series. Cite the GEO accession and the contributors, and check GEO for a publication before citing a paper. |
+| Terms of use as stated by GEO | **Not verified.** The GEO series page and NCBI's disclaimer page could not be read from this workspace (NCBI returned a captcha), and the downloaded tar carries no licence file. GEO series pages do not normally carry a licence statement of their own; the usual expectation is that the accession and the submitters are cited. Before redistributing these files or the peaks derived from them, read the terms on the GSE226119 page and on https://www.ncbi.nlm.nih.gov/geo/info/disclaimer.html and record them here. The source files are not redistributed by KpMap: they are kept out of git and fetched from GEO by `scripts/fetch_chipexo2025.sh`. |
+| Platform / method | NextSeq 550; ChIP-exo (chromatin immunoprecipitation with exonuclease digestion) of RpoD (σ70) and RpoS (σS) |
+| Growth | M9 + 0.2 % glucose; mid-exponential and early stationary phase |
+| Samples | 8, two replicates per condition: RpoD exponential GSM7065103 / GSM7065104; RpoS exponential GSM7065105 / GSM7065106; RpoD stationary GSM7065107 / GSM7065108; RpoS stationary GSM7065110 / GSM7065111 (GSM7065109 is not in this series' supplementary files) |
+| Files | `GSE226119_RAW.tar` (196 MB) → 8 × `GSM*_mgh78578_chipexo_<factor>_<phase>_genome_<rep>.gff.gz`, in `tracks/chipexo2025/` |
+| In git | `checksums.md5` and `scripts/fetch_chipexo2025.sh` only. The tar and the GFF files are in `.gitignore`; `bash scripts/fetch_chipexo2025.sh` downloads the tar from the GEO FTP URL, checks every md5 and extracts it. |
+
+### Inventory of the processed files
+
+All eight files have the same shape: gzipped, 9-column tab-separated GFF, no header or comment lines,
+**one line per genome position, per strand, with non-zero coverage**.
+
+| Column | Content |
+|---|---|
+| 1 seqname | `NC_009648.1` … `NC_009653.1` — the RefSeq ids of this assembly, with version |
+| 2 source | empty |
+| 3 feature | the source BAM and strand, e.g. `b'mgh78578_chipexo_rpod_exp_1.bam'_(+)` (a Python `bytes` repr left in by the converter) |
+| 4, 5 start, end | the same number: one position |
+| 6 score | coverage at that position: a positive integer written as `n.00` |
+| 7 strand | `+` or `-`, matching column 3 |
+| 8, 9 frame, attribute | `.` |
+
+| GSM | Sample | Size | Rows | Chromosome positions covered | Coverage sum |
+|---|---|---|---|---|---|
+| GSM7065103 | RpoD exponential 1 | 41.6 MB | 10,215,951 | 89.2 % + / 89.1 % − | 1.57 × 10⁸ |
+| GSM7065104 | RpoD exponential 2 | 41.1 MB | 10,164,634 | 88.7 / 88.5 % | 1.92 × 10⁸ |
+| GSM7065105 | RpoS exponential 1 | 43.7 MB | 11,115,549 | 97.5 / 97.4 % | 2.08 × 10⁸ |
+| GSM7065106 | RpoS exponential 2 | 42.7 MB | 10,956,985 | 96.0 / 96.0 % | 1.91 × 10⁸ |
+| GSM7065107 | RpoD stationary 1 | 7.3 MB | 2,266,307 | 18.8 / 18.7 % | 2.38 × 10⁸ |
+| GSM7065108 | RpoD stationary 2 | 12.9 MB | 3,864,396 | 32.4 / 32.2 % | 2.25 × 10⁸ |
+| GSM7065110 | RpoS stationary 1 | 3.8 MB | 1,226,638 | 9.9 / 9.8 % | 1.76 × 10⁸ |
+| GSM7065111 | RpoS stationary 2 | 3.1 MB | 1,002,763 | 8.1 / 8.0 % | 1.53 × 10⁸ |
+
+Coordinates: positions run from 0 to (replicon length − 1) in every file (e.g. 0 … 5,315,119 on
+NC_009648.1), so the files are **0-based**; KpMap adds 1 when building. Both strands are present as
+separate lines, and the exonuclease footprint is visible as a step profile with a sharp edge at the
+protein border on each strand (the two strand edges flank the binding site).
+
+### Signal, not peaks
+
+The values are per-position **read coverage**, not peak calls: every file covers between 8 % and 97 %
+of the chromosome, coverage changes by ±1 between neighbouring positions, and the step pattern of
+41–50 nt plateaus matches read pile-ups (reads are ~40–50 nt). Totals are comparable across files
+(1.5–2.4 × 10⁸), so the file size differs because of **library complexity**, not sequencing depth:
+reconstructed read 5′ ends per distinct position are 2.4–3.0 in the exponential samples against
+19–110 in the stationary ones (RpoD stationary 1 ≈ 44, RpoD stationary 2 ≈ 19 — the two replicates
+differ by more than twofold). The stationary libraries are therefore far more duplicated and their
+signal is concentrated in fewer positions (81–92 % of chromosome positions have zero coverage).
+
+### Known issues found during the inventory
+
+- **Mislabelled plasmid blocks.** In seven of the eight files the plasmid blocks (pKPN3–pKPN7) carry
+  `..._chipexo_rpos_...bam` in column 3 even in the RpoD files (e.g. GSM7065103 has
+  `mgh78578_chipexo_rpod_exp_1.bam` for the chromosome but `mgh78578_pKPN3_chipexo_rpos_exp_1.bam`
+  for pKPN3). The values differ between the RpoD and RpoS files for the same plasmid, so the data
+  themselves look right and only the label is wrong. KpMap will take the factor from the GSM, not
+  from column 3.
+- **Duplicated block.** GSM7065108 (RpoD stationary 2) contains pKPN7 **twice**, once labelled
+  `pKPN7_chipexo_rpod_stat_2.bam` and once `pKPN7_chipexo_rpos_stat_2.bam`, with identical values
+  (3,366 + 3,381 lines each). Coverage of pKPN7 in that file therefore reads 194 %. The duplicate
+  will be dropped (keep the first block per replicon and strand).
+- GSM7065109 is not among the files: the series' RpoS stationary replicates are GSM7065110 and
+  GSM7065111.
+- Replicate agreement (Pearson of log1p coverage, chromosome): RpoD exponential 0.81, RpoS
+  exponential 0.68, RpoD stationary 0.46, RpoS stationary 0.18. The stationary replicates agree much
+  less, which is what the low complexity predicts, and is the reason for requiring both replicates to
+  support a peak.
+
+### Peak calling, as run
+
+Scripted end to end; from the repository root, after `bash scripts/fetch_chipexo2025.sh`:
+
+```bash
+python scripts/chipexo_signal.py raw/GCF_000016305.1/tracks/chipexo2025 --out build/chipexo2025
+python scripts/chipexo_correlation.py raw/GCF_000016305.1/tracks/chipexo2025 --out build/chipexo2025/correlation.json
+bash   scripts/chipexo_peaks.sh build/chipexo2025                      # MACS3 3.1.0
+python scripts/chipexo_merge.py build/chipexo2025 --out raw/GCF_000016305.1/tracks/chipexo2025/kpmap_peaks.json \
+       --correlations build/chipexo2025/correlation.json --samples build/chipexo2025/samples.json
+python scripts/build_genome.py GCF_000016305.1
+```
+
+`kpmap_peaks.json` (2.1 MB, KpMap's own output, not a GEO file) **is committed**, so the site builds
+without the 196 MB download; `build/` is scratch and is not.
+
+1. **Reads reconstructed from coverage — a reconstruction, not the submitters' reads.** GEO publishes
+   coverage, so `chipexo_signal.py` inverts the pile-up: with read length *R*,
+   `starts[i] = coverage[i] − coverage[i−1] + starts[i−R]` (mirrored on the − strand), computed as one
+   cumulative sum per residue class of *i* mod *R*. *R* is measured per library as the modal length of
+   its **isolated reads** (maximal non-zero runs of constant coverage): **31 nt** in the four
+   exponential libraries (1,425–11,981 isolated reads each) and **41 nt** in the four stationary ones
+   (14,593–30,584). The reconstruction produced **no negative counts** in any file, i.e. every
+   coverage profile is explained exactly by reads of that one length. Reads recovered: 5.08 M, 6.20 M
+   (RpoD exponential 1, 2), 6.72 M, 6.15 M (RpoS exponential), 5.80 M, 5.48 M (RpoD stationary),
+   4.29 M, 3.74 M (RpoS stationary). This is still a reconstruction: reads that pile up identically
+   cannot be told apart, and the method assumes one read length per library. It is stated in the
+   study block, in the details panel of every peak, and here.
+2. **MACS3 3.1.0** (`pip install macs3==3.1.0`), one run per sample, on those pseudo-reads:
+   `macs3 callpeak -t <GSM>.bed.gz -f BED --nomodel --extsize <R> --keep-dup all -g 5694894 -q 0.05
+   --call-summits`. No control exists in the series, so MACS3 uses its **local λ background**
+   (1 kb / 10 kb windows around each candidate, from the same library): that is what normalises the
+   uneven library complexity between conditions and the plasmid copy number, and it is why the
+   stationary libraries, whose reads sit on ~40× fewer positions, are not called ~40× more often.
+3. **Both replicates must agree** (`chipexo_merge.py`): a peak is kept only when both replicates call a
+   summit within **50 bp** and both reach **fold ≥ 4** and **q ≤ 0.01**. The summit is the mean of the
+   two, the interval their union, the score the **lower** of the two folds. Summits are paired greedily,
+   nearest first, each used once. Peaks called in one replicate only are counted, never kept.
+
+### Counts per condition
+
+| Condition | Peaks per replicate | Paired within 50 bp | **Kept** | Only one replicate | Replicate *r* (coverage) | Fold correlation | Median summit distance |
+|---|---|---|---|---|---|---|---|
+| RpoD exponential | 3,213 / 3,268 | 2,584 | **1,352** | 629 / 684 | 0.813 | 0.995 | 1 bp |
+| RpoD stationary | 9,446 / 5,804 | 2,949 | **1,215** | 6,497 / 2,855 | 0.456 | 0.953 | 7 bp |
+| RpoS exponential | 4,844 / 4,781 | 3,595 | **1,440** | 1,249 / 1,186 | 0.678 | 0.994 | 1 bp |
+| RpoS stationary | 10,208 / 10,388 | 2,763 | **1,527** | 7,445 / 7,625 | **0.176** | 0.660 | 18 bp |
+
+No condition came out with very few peaks: all four are between 1,215 and 1,527, the same order as
+Seo 2012's ChIP-chip (1,227 RpoD and 1,066 RpoS sites in total). The thresholds were **not** loosened
+for any condition.
+
+Per replicon (RpoD / RpoS, both phases): chromosome 2,332 / 2,713 · pKPN3 100 / 107 · pKPN4 55 / 69 ·
+pKPN5 67 / 60 · pKPN6 7 / 6 · pKPN7 6 / 12.
+
+### Replicate agreement and the low-confidence flag
+
+The replicate correlation is the Pearson correlation of log1p(coverage) between the two replicates
+over both strands of the chromosome (`chipexo_correlation.py`): RpoD exponential **0.813**, RpoS
+exponential **0.678**, RpoD stationary **0.456**, RpoS stationary **0.176**. On the plasmids the same
+ordering holds (RpoS stationary 0.24–0.50).
+
+**RpoS stationary is flagged as low confidence** (rule: coverage *r* < 0.3) in the tracks panel (a
+yellow chip on the condition), in the tooltip (a "low confidence" badge and the *r* value) and in the
+details panel (badge plus "low: read these peaks with care"). Its peaks also have the widest summit
+disagreement (median 18 bp against 1–7 bp elsewhere) and the weakest fold correlation (0.66). Every
+condition shows its own *r* in all three places, so none of them is read as equivalent to another.
+
+### Sensitivity to the thresholds
+
+Peaks kept at other cut-offs (same 50 bp pairing; the published values are **fold ≥ 4, q ≤ 0.01**):
+
+| Condition | fold ≥ 3 | **fold ≥ 4** | fold ≥ 5 |
+|---|---|---|---|
+| RpoD exponential | 1,679 | **1,352** | 1,142 |
+| RpoD stationary | 1,575 | **1,215** | 955 |
+| RpoS exponential | 1,880 | **1,440** | 1,159 |
+| RpoS stationary | 1,936 | **1,527** | 1,230 |
+
+q ≤ 0.05 gives **exactly the same counts** as q ≤ 0.01 in all four conditions: every peak that passes
+the fold cut-off has a q far below 0.01 (most are below 1e-10), so the fold is the binding constraint
+and the q threshold has no effect at this depth. Moving fold from 4 to 3 adds 24–27 % more peaks, from
+4 to 5 removes 15–21 %; no condition changes rank or collapses.
+
+### Comparison with the published tracks
+
+**Kim 2012 TSSs** (used as the coordinate check: a systematic off-by-one or an index error would shift
+the whole distribution). Signed distance from the summit to the nearest TSS, in the TSS's direction of
+transcription, positive = TSS downstream of the summit:
+
+| Condition | Summits within 200 bp of a TSS | Median signed distance | Within 10 bp | Within 50 bp |
+|---|---|---|---|---|
+| RpoD exponential | 936 of 1,352 | **−5 bp** | 572 | 691 |
+| RpoD stationary | 781 of 1,215 | **+2 bp** | 362 | 509 |
+| RpoS exponential | 845 of 1,440 | **−7 bp** | 329 | 569 |
+| RpoS stationary | 632 of 1,527 | **−6 bp** | 156 | 365 |
+
+The medians sit within a few bp of zero in all four conditions, so there is **no systematic offset**:
+the 0-based to 1-based conversion and the replicon mapping are right. (The build stops if any median
+exceeds 100 bp.) That the summits sit essentially on the TSSs rather than ~35 bp upstream is expected
+for ChIP-exo of a sigma factor in a holoenzyme footprint covering the promoter.
+
+**Seo 2012 ChIP-chip of the same factor and phase** (a summit counts as a hit when it falls inside a
+Seo site):
+
+| Condition | Summits inside a Seo site | Unique to ChIP-exo | Seo sites with a summit | Unique to Seo |
+|---|---|---|---|---|
+| RpoD exponential | 553 of 1,352 | 799 | 585 of 893 | 308 |
+| RpoD stationary | 477 of 1,215 | 738 | 513 of 908 | 395 |
+| RpoS exponential | 483 of 1,440 | 957 | 538 of 865 | 327 |
+| RpoS stationary | 427 of 1,527 | 1,100 | 519 of 979 | 460 |
+
+About half to two thirds of the Seo ChIP-chip sites contain a ChIP-exo summit, and the ChIP-exo tracks
+add 738–1,100 positions per condition that the 2012 array did not resolve. The two methods differ in
+resolution (ChIP-chip sites are 251 bp windows), so this is a comparison, not a validation of either.
+
+### Tracks
+
+`chipexo2025_rpod` ("RpoD ChIP-exo (GSE226119)", 2,567 features) and `chipexo2025_rpos`
+("RpoS ChIP-exo (GSE226119)", 2,967), **on by default** for MGH 78578; the Seo 2012 RNAP/RpoD/RpoS
+ChIP-chip tracks were switched **off** by default in the same change. One feature per peak of one
+condition: the peak interval (union of the two replicates) with the **summit** marked by a tick, no
+strand, score = fold enrichment, `phases` = the growth phase, `derived.replicates` = each replicate's
+sample, summit, interval, fold and q, and per annotation the genes under the peak plus the nearest
+gene whose 5′ end is 0–500 bp downstream of the summit on each strand (**by coordinates only**).
+2,279 of 2,567 RpoD peaks and 2,246 of 2,967 RpoS peaks have such a downstream gene.
+
+### Known issues (peaks)
+
+- RpoS stationary is the weakest condition (coverage *r* 0.176) and is flagged everywhere; its peaks
+  should be treated as the least reliable of the four.
+- The RpoD stationary replicates differ a lot in complexity (reads on 130 k vs 267 k positions), which
+  is why replicate 1 yields 9,446 raw peaks against 5,804 for replicate 2; requiring agreement removes
+  most of that asymmetry (1,215 kept).
+- The read length is assumed constant within a library (31 nt exponential, 41 nt stationary). It is
+  measured, not taken from GEO, and no file contradicted it (no negative counts anywhere).
+- No input/control sample exists in the series, so enrichment is against MACS3's local background
+  only. Peaks in high-coverage regions may therefore be under-called relative to a control-based run.
+- A coverage (signal) track is **not** built. It would need a binned, per-strand summary (e.g. 10 bp
+  bins of the two replicates' mean, ~1.1 M bins per sample) and a new continuous track type in the
+  viewer; worth doing if the promoter-level shape of the footprint matters. Documented here as an
+  option, not implemented.
