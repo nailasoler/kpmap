@@ -245,60 +245,148 @@ without the 196 MB download; `build/` is scratch and is not.
    cannot be told apart, and the method assumes one read length per library. It is stated in the
    study block, in the details panel of every peak, and here.
 2. **MACS3 3.1.0** (`pip install macs3==3.1.0`), one run per sample, on those pseudo-reads:
-   `macs3 callpeak -t <GSM>.bed.gz -f BED --nomodel --extsize <R> --keep-dup all -g 5694894 -q 0.05
+   `macs3 callpeak -t <GSM>.bed.gz -f BED --nomodel --extsize <R> --keep-dup auto -g 5694894 -q 0.05
    --call-summits`. No control exists in the series, so MACS3 uses its **local λ background**
    (1 kb / 10 kb windows around each candidate, from the same library): that is what normalises the
    uneven library complexity between conditions and the plasmid copy number, and it is why the
    stationary libraries, whose reads sit on ~40× fewer positions, are not called ~40× more often.
+   `--keep-dup auto` (MACS3's binomial cap) rather than `--keep-dup all`: see *The first attempt and
+   why the method changed* below.
 3. **Both replicates must agree** (`chipexo_merge.py`): a peak is kept only when both replicates call a
-   summit within **50 bp** and both reach **fold ≥ 4** and **q ≤ 0.01**. The summit is the mean of the
+   summit within **20 bp** and both reach **fold ≥ 4** and **q ≤ 0.01**. The summit is the mean of the
    two, the interval their union, the score the **lower** of the two folds. Summits are paired greedily,
    nearest first, each used once. Peaks called in one replicate only are counted, never kept.
+   The same window and the same duplicate setting are used for **all four conditions**, so the counts
+   stay comparable between them.
 
 ### Counts per condition
 
-| Condition | Peaks per replicate | Paired within 50 bp | **Kept** | Only one replicate | Replicate *r* (coverage) | Fold correlation | Median summit distance |
+Published settings: `--keep-dup auto`, 20 bp summit window, fold ≥ 4 and q ≤ 0.01 in both replicates.
+
+| Condition | Peaks per replicate | Paired within 20 bp | **Kept** | Replicate *r* (coverage) | Fold correlation | Median summit distance | **Empirical FDR** |
 |---|---|---|---|---|---|---|---|
-| RpoD exponential | 3,213 / 3,268 | 2,584 | **1,352** | 629 / 684 | 0.813 | 0.995 | 1 bp |
-| RpoD stationary | 9,446 / 5,804 | 2,949 | **1,215** | 6,497 / 2,855 | 0.456 | 0.953 | 7 bp |
-| RpoS exponential | 4,844 / 4,781 | 3,595 | **1,440** | 1,249 / 1,186 | 0.678 | 0.994 | 1 bp |
-| RpoS stationary | 10,208 / 10,388 | 2,763 | **1,527** | 7,445 / 7,625 | **0.176** | 0.660 | 18 bp |
+| RpoD exponential | 4,133 / 4,366 | 3,048 | **1,536** | 0.813 | 0.980 | 1 bp | 1.5 % |
+| RpoD stationary | 4,114 / 4,362 | 1,757 | **1,154** | 0.456 | 0.927 | 5 bp | 2.4 % |
+| RpoS exponential | 5,597 / 5,552 | 3,661 | **1,405** | 0.678 | 0.967 | 2 bp | 1.4 % |
+| RpoS stationary | 11,253 / 10,755 | 1,641 | **611** | **0.176** | 0.784 | 8 bp | 8.3 % |
 
-No condition came out with very few peaks: all four are between 1,215 and 1,527, the same order as
-Seo 2012's ChIP-chip (1,227 RpoD and 1,066 RpoS sites in total). The thresholds were **not** loosened
-for any condition.
-
-Per replicon (RpoD / RpoS, both phases): chromosome 2,332 / 2,713 · pKPN3 100 / 107 · pKPN4 55 / 69 ·
-pKPN5 67 / 60 · pKPN6 7 / 6 · pKPN7 6 / 12.
+Per replicon (RpoD / RpoS, both phases): chromosome 2,454 / 1,843 · pKPN3 110 / 62 · pKPN4 62 / 41 ·
+pKPN5 55 / 57 · pKPN6 4 / 5 · pKPN7 5 / 8. Track totals: RpoD 2,690, RpoS 2,016.
 
 ### Replicate agreement and the low-confidence flag
 
 The replicate correlation is the Pearson correlation of log1p(coverage) between the two replicates
 over both strands of the chromosome (`chipexo_correlation.py`): RpoD exponential **0.813**, RpoS
 exponential **0.678**, RpoD stationary **0.456**, RpoS stationary **0.176**. On the plasmids the same
-ordering holds (RpoS stationary 0.24–0.50).
+ordering holds (RpoS stationary 0.24–0.50). It is a property of the data and does not change with the
+peak-calling settings.
 
-**RpoS stationary is flagged as low confidence** (rule: coverage *r* < 0.3) in the tracks panel (a
-yellow chip on the condition), in the tooltip (a "low confidence" badge and the *r* value) and in the
-details panel (badge plus "low: read these peaks with care"). Its peaks also have the widest summit
-disagreement (median 18 bp against 1–7 bp elsewhere) and the weakest fold correlation (0.66). Every
-condition shows its own *r* in all three places, so none of them is read as equivalent to another.
+Two independent flags are shown in the UI, both about **reproducibility, not about whether a site is
+real**:
+
+- **low replicate agreement** — coverage *r* below 0.3. Only **RpoS stationary** (0.176) triggers it,
+  and it still does after the method change, since the correlation is unaffected by it.
+- **high chance pairing** — empirical FDR of 10 % or more (see the permutation control). No condition
+  triggers it at the published settings; RpoS stationary came closest at 8.3 %.
+
+Every condition shows its own *r* and its own empirical FDR in the tracks panel, the tooltip and the
+details panel, so none of them is read as equivalent to another. The details panel states in full that
+the permutation control measures chance co-occurrence between replicates and is not a test of the
+binding site itself.
 
 ### Sensitivity to the thresholds
 
-Peaks kept at other cut-offs (same 50 bp pairing; the published values are **fold ≥ 4, q ≤ 0.01**):
+Peaks kept at other fold cut-offs (20 bp window, `--keep-dup auto`; published values in bold):
 
 | Condition | fold ≥ 3 | **fold ≥ 4** | fold ≥ 5 |
 |---|---|---|---|
-| RpoD exponential | 1,679 | **1,352** | 1,142 |
-| RpoD stationary | 1,575 | **1,215** | 955 |
-| RpoS exponential | 1,880 | **1,440** | 1,159 |
-| RpoS stationary | 1,936 | **1,527** | 1,230 |
+| RpoD exponential | 1,962 | **1,536** | 1,247 |
+| RpoD stationary | 1,423 | **1,154** | 943 |
+| RpoS exponential | 1,958 | **1,405** | 1,082 |
+| RpoS stationary | 697 | **611** | 558 |
 
-q ≤ 0.05 gives **exactly the same counts** as q ≤ 0.01 in all four conditions: every peak that passes
-the fold cut-off has a q far below 0.01 (most are below 1e-10), so the fold is the binding constraint
-and the q threshold has no effect at this depth. Moving fold from 4 to 3 adds 24–27 % more peaks, from
-4 to 5 removes 15–21 %; no condition changes rank or collapses.
+q ≤ 0.05 changes nothing except RpoS stationary at fold ≥ 3 (877 instead of 697): everywhere else
+every peak passing the fold cut-off has a q far below 0.01, so fold is the binding constraint.
+
+### The first attempt and why the method changed (2026-12-16)
+
+The tracks were first built with **`--keep-dup all` and a 50 bp summit window** — `--keep-dup all`
+because identical 5′ ends are real cut sites in ChIP-exo rather than PCR duplicates, 50 bp because the
+footprint is ~25–30 bp per strand. That version was **rejected before it went public**, by a
+permutation control: one replicate's peaks are moved to random positions on the same replicon (count,
+width and summit offset kept, uniform placement, nothing excluded), the same pairing and the same
+filters are re-run, **200 rounds** per condition (seed 1), and the empirical FDR of the pairing step is
+mean chance-kept / observed kept. The fast pairing used for it reproduces `chipexo_merge.pair()`
+exactly on the real data (identical pair and kept counts in all four conditions).
+
+Empirical FDR of the **rejected** settings (`--keep-dup all`):
+
+| Condition | Peaks per replicate | 10 bp | 20 bp | 50 bp (as built) |
+|---|---|---|---|---|
+| RpoD exponential | 3,213 / 3,268 | 0.6 % | 1.2 % | 2.9 % |
+| RpoS exponential | 4,844 / 4,781 | 0.7 % | 1.4 % | 3.1 % |
+| RpoD stationary | 9,446 / 5,804 | 2.8 % | 4.1 % | 7.6 % |
+| RpoS stationary | 10,208 / 10,388 | 37.3 % | 39.5 % | **51.3 %** |
+
+**About half of the 1,527 RpoS stationary peaks were chance agreement.** With ~10,300 peaks per
+replicate, a ±50 bp window around one replicate's summits already covers ~19 % of the chromosome, and
+the chance pairs that formed still cleared fold ≥ 4, because those libraries produced high folds almost
+everywhere. A tighter window alone did not fix it (37 % even at 10 bp).
+
+The cause is the duplicate handling. MACS3 reports a **redundant rate of 0.94 and 0.95** for the two
+RpoS stationary samples and 0.85 / 0.72 for RpoD stationary, against 0.15–0.33 for the four exponential
+samples: in RpoS stationary 1, 4.29 M reads sit on 247 k distinct positions, so keeping every duplicate
+multiplies the apparent pile-up ~17× and inflates fold and q almost everywhere. ChIP-exo convention
+assumes libraries that are not that redundant.
+
+The method was therefore changed to **`--keep-dup auto`** (MACS3's binomial cap) with a **20 bp**
+window, applied uniformly to all four conditions. 20 bp was chosen over 10 bp because it costs the
+exponential conditions under 1 % of their peaks (their median summit distance is 1–2 bp) while 10 bp
+would have cut RpoD stationary by a further ~23 %.
+
+### Permutation control of the published settings
+
+Same control, run on the published calls (`--keep-dup auto`, 200 rounds, seed 1,
+`build/chipexo2025/permutation.json`):
+
+| Condition | Window | Observed kept | Chance kept (mean, 95 %) | Chance pairs | **Empirical FDR** |
+|---|---|---|---|---|---|
+| RpoD exponential | 10 bp | 1,499 | 11.8 (5–18) | 69 | 0.8 % |
+| | **20 bp** | **1,536** | **23.2 (13–35)** | 135 | **1.5 %** |
+| | 50 bp | 1,548 | 54.4 (40–66) | 314 | 3.5 % |
+| RpoS exponential | 10 bp | 1,374 | 9.9 (4–16) | 119 | 0.7 % |
+| | **20 bp** | **1,405** | **19.7 (12–29)** | 228 | **1.4 %** |
+| | 50 bp | 1,412 | 46.1 (33–58) | 532 | 3.3 % |
+| RpoD stationary | 10 bp | 891 | 14.1 (7–21) | 67 | 1.6 % |
+| | **20 bp** | **1,154** | **27.9 (19–38)** | 132 | **2.4 %** |
+| | 50 bp | 1,294 | 66.2 (50–82) | 313 | 5.1 % |
+| RpoS stationary | 10 bp | 381 | 26.6 (17–37) | 438 | 7.0 % |
+| | **20 bp** | **611** | **50.6 (36–65)** | 841 | **8.3 %** |
+| | 50 bp | 852 | 119.3 (99–141) | 1,954 | 14.0 % |
+
+All four conditions are now under 10 %. RpoS stationary fell from 51.3 % to 8.3 % and from 1,527 peaks
+to 611: the peaks it lost were the ones the control could not distinguish from chance.
+
+### Independent check: are the surviving peaks where transcription starts?
+
+The permutation control only asks whether two replicates agree by chance. Whether the survivors are
+real binding sites is a separate question, tested against evidence from the other two studies
+(`scripts/chipexo_enrichment.py`, 200 shuffles of the kept peaks as the baseline, same replicon, count,
+width and summit offset kept):
+
+| Condition | Peaks | Within 100 bp of a Kim 2012 TSS | Shuffled | **Enrichment** | Inside a Seo 2012 site of the same factor and phase | Shuffled | **Enrichment** |
+|---|---|---|---|---|---|---|---|
+| RpoD exponential | 1,536 | 56.4 % | 8.9 % | **6.3×** | 36.8 % | 3.3 % | **11.2×** |
+| RpoD stationary | 1,154 | 53.5 % | 8.8 % | **6.1×** | 39.6 % | 3.3 % | **11.9×** |
+| RpoS exponential | 1,405 | 48.1 % | 8.9 % | **5.4×** | 32.9 % | 3.4 % | **9.7×** |
+| RpoS stationary | 611 | 42.2 % | 9.0 % | **4.7×** | 46.2 % | 4.6 % | **10.1×** |
+
+**RpoS stationary passes.** Its TSS enrichment (4.7×) is the weakest of the four but the same order as
+the others, and its overlap with the Seo 2012 RpoS sites is the **highest** of the four in share
+(46.2 %) at a comparable enrichment (10.1×). So its 611 surviving peaks are supported by independent
+data, and the track is published — with the low-replicate-agreement flag kept, because the two
+replicates of that condition still agree poorly (*r* = 0.176) and individual peaks there deserve more
+caution than in the other three conditions.
 
 ### Comparison with the published tracks
 
@@ -308,10 +396,10 @@ transcription, positive = TSS downstream of the summit:
 
 | Condition | Summits within 200 bp of a TSS | Median signed distance | Within 10 bp | Within 50 bp |
 |---|---|---|---|---|
-| RpoD exponential | 936 of 1,352 | **−5 bp** | 572 | 691 |
-| RpoD stationary | 781 of 1,215 | **+2 bp** | 362 | 509 |
-| RpoS exponential | 845 of 1,440 | **−7 bp** | 329 | 569 |
-| RpoS stationary | 632 of 1,527 | **−6 bp** | 156 | 365 |
+| RpoD exponential | 1,026 of 1,536 | **−4 bp** | 646 | 775 |
+| RpoD stationary | 742 of 1,154 | **+1 bp** | 426 | 545 |
+| RpoS exponential | 826 of 1,405 | **−8 bp** | 327 | 575 |
+| RpoS stationary | 316 of 611 | **−5 bp** | 123 | 222 |
 
 The medians sit within a few bp of zero in all four conditions, so there is **no systematic offset**:
 the 0-based to 1-based conversion and the replicon mapping are right. (The build stops if any median
@@ -323,33 +411,37 @@ Seo site):
 
 | Condition | Summits inside a Seo site | Unique to ChIP-exo | Seo sites with a summit | Unique to Seo |
 |---|---|---|---|---|
-| RpoD exponential | 553 of 1,352 | 799 | 585 of 893 | 308 |
-| RpoD stationary | 477 of 1,215 | 738 | 513 of 908 | 395 |
-| RpoS exponential | 483 of 1,440 | 957 | 538 of 865 | 327 |
-| RpoS stationary | 427 of 1,527 | 1,100 | 519 of 979 | 460 |
+| RpoD exponential | 565 of 1,536 | 971 | 622 of 893 | 271 |
+| RpoD stationary | 457 of 1,154 | 697 | 538 of 908 | 370 |
+| RpoS exponential | 462 of 1,405 | 943 | 525 of 865 | 340 |
+| RpoS stationary | 282 of 611 | 329 | 368 of 979 | 611 |
 
-About half to two thirds of the Seo ChIP-chip sites contain a ChIP-exo summit, and the ChIP-exo tracks
-add 738–1,100 positions per condition that the 2012 array did not resolve. The two methods differ in
+Between a third and two thirds of the Seo ChIP-chip sites contain a ChIP-exo summit, and the ChIP-exo
+tracks add 329–971 positions per condition that the 2012 array did not resolve. RpoS stationary, now
+the smallest set, covers the fewest Seo sites (368 of 979) while having the highest share of its own
+peaks inside one. The two methods differ in
 resolution (ChIP-chip sites are 251 bp windows), so this is a comparison, not a validation of either.
 
 ### Tracks
 
-`chipexo2025_rpod` ("RpoD ChIP-exo (GSE226119)", 2,567 features) and `chipexo2025_rpos`
-("RpoS ChIP-exo (GSE226119)", 2,967), **on by default** for MGH 78578; the Seo 2012 RNAP/RpoD/RpoS
+`chipexo2025_rpod` ("RpoD ChIP-exo (GSE226119)", 2,690 features) and `chipexo2025_rpos`
+("RpoS ChIP-exo (GSE226119)", 2,016), **on by default** for MGH 78578; the Seo 2012 RNAP/RpoD/RpoS
 ChIP-chip tracks were switched **off** by default in the same change. One feature per peak of one
 condition: the peak interval (union of the two replicates) with the **summit** marked by a tick, no
 strand, score = fold enrichment, `phases` = the growth phase, `derived.replicates` = each replicate's
 sample, summit, interval, fold and q, and per annotation the genes under the peak plus the nearest
 gene whose 5′ end is 0–500 bp downstream of the summit on each strand (**by coordinates only**).
-2,279 of 2,567 RpoD peaks and 2,246 of 2,967 RpoS peaks have such a downstream gene.
+2,387 of 2,690 RpoD peaks and 1,680 of 2,016 RpoS peaks have such a downstream gene.
 
 ### Known issues (peaks)
 
-- RpoS stationary is the weakest condition (coverage *r* 0.176) and is flagged everywhere; its peaks
-  should be treated as the least reliable of the four.
-- The RpoD stationary replicates differ a lot in complexity (reads on 130 k vs 267 k positions), which
-  is why replicate 1 yields 9,446 raw peaks against 5,804 for replicate 2; requiring agreement removes
-  most of that asymmetry (1,215 kept).
+- **RpoS stationary is the weakest condition.** Its replicates correlate at *r* = 0.176, it keeps the
+  fewest peaks (611), its empirical FDR is the highest (8.3 %) and its TSS enrichment the lowest
+  (4.7×). It is published because that enrichment is clearly real, and flagged everywhere as
+  *low replicate agreement*. Individual peaks there deserve more caution than in the other three.
+- The stationary libraries are 72–95 % redundant; the published calls cap duplicates
+  (`--keep-dup auto`), which is not the ChIP-exo default. With `--keep-dup all` the RpoD stationary
+  replicates yielded 9,446 and 5,804 peaks (against 4,114 / 4,362 now), most of them duplicate-driven.
 - The read length is assumed constant within a library (31 nt exponential, 41 nt stationary). It is
   measured, not taken from GEO, and no file contradicted it (no negative counts anywhere).
 - No input/control sample exists in the series, so enrichment is against MACS3's local background
