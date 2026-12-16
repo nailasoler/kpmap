@@ -5,9 +5,9 @@ Input: the MACS3 narrowPeak files written by scripts/chipexo_peaks.sh (run at a
 permissive q), two per condition (factor x growth phase).
 
 A peak is kept when
-  * both replicates call a summit within --max-summit-distance bp (default 50:
-    the ChIP-exo footprint is ~25-30 bp per strand, so 50 bp pairs the same site
-    without merging neighbours),
+  * both replicates call a summit within --max-summit-distance bp (default 20:
+    50 bp was tried first and rejected - the permutation control showed too much
+    chance pairing; see TRACKS.md),
   * both replicates reach --min-fold (default 4) and --max-q (default 0.01).
 The summit is the mean of the two, the interval the union of the two peaks, and
 the score the LOWER of the two fold enrichments ("what both replicates agree
@@ -148,9 +148,12 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--min-fold", type=float, default=4.0)
     ap.add_argument("--max-q", type=float, default=0.01)
-    ap.add_argument("--max-summit-distance", type=int, default=50)
+    ap.add_argument("--max-summit-distance", type=int, default=20)
     ap.add_argument("--correlations", type=Path, help="JSON {factor_phase: correlation} from chipexo_correlation.py")
     ap.add_argument("--samples", type=Path, help="samples.json from chipexo_signal.py (read lengths, totals)")
+    ap.add_argument("--permutation", type=Path,
+                    help="permutation.json from chipexo_permutation.py: the chance pairing and empirical FDR "
+                         "of the kept window are copied into every condition and shown in the UI")
     args = ap.parse_args(argv)
     correlations = json.loads(args.correlations.read_text(encoding="utf-8")) if args.correlations else {}
     macs_dir = args.build_dir / "macs3"
@@ -182,6 +185,17 @@ def main(argv=None):
               f"(fold >= {args.min_fold}, q <= {args.max_q}); sensitivity {stats['sensitivity']}")
     if args.samples:
         out["samples"] = json.loads(args.samples.read_text(encoding="utf-8"))
+    if args.permutation:
+        perm = json.loads(args.permutation.read_text(encoding="utf-8"))
+        out["permutation"] = {k: v for k, v in perm.items() if k != "conditions"}
+        for key, stats in out["conditions"].items():
+            w = perm["conditions"].get(key, {}).get("windows", {}).get(str(args.max_summit_distance))
+            if not w:
+                continue
+            if w["observed_kept"] != stats["kept"]:
+                print(f"   WARNING {key}: the permutation was run on {w['observed_kept']} kept peaks, "
+                      f"this merge kept {stats['kept']} - rerun chipexo_permutation.py")
+            stats["permutation"] = dict(w) | {"rounds": perm["rounds"], "window": args.max_summit_distance}
     out["method"] = {
         "signal": "GEO GSE226119 per-position coverage (not peaks)",
         "reads": "reconstructed from that coverage by scripts/chipexo_signal.py - a KpMap reconstruction, not the submitters' read files",
